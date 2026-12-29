@@ -207,10 +207,20 @@ private fun ConnectionPanel(m: Dotcha) {
         })
         DividerLine()
         ValueRow(tr("Status"), m.glassesText)
-        if (m.registered && !m.simulated && BuildConfig.META_DEVELOPMENT) {
+        if (!m.simulated && BuildConfig.META_DEVELOPMENT) {
             DividerLine()
-            ValueRow(tr("Developer Mode"), tr(if (g.developerMode) "Allowed" else "Off"))
-            if (!g.developerMode) Note(tr("In Meta AI, open Settings → App info, tap the app version five times if needed, then enable Developer Mode for your glasses."), Modifier.padding(bottom = 10.dp))
+            ValueRow(tr("Developer Mode"), tr(when (g.developerMode) {
+                null -> "Not checked"
+                true -> "Allowed"
+                false -> "Off"
+            }))
+            if (g.developerMode != true) {
+                Note(tr("In Meta AI, open App settings → App info. Tap App version five times to reveal Developer Mode."),
+                    Modifier.padding(bottom = 6.dp))
+                m.registrationIssue?.let { Note(it, tint = colors.caution) }
+                TextAction(tr("Register with Meta Wearables")) { m.openMetaGuide(signUp = true) }
+                TextAction(tr("Meta setup guide")) { m.openMetaGuide() }
+            }
         }
         DividerLine()
         ValueRow(tr("Camera access"), if (m.simulated) tr("Allowed in demo") else when (g.allowed) {
@@ -230,7 +240,7 @@ private fun ConnectionPanel(m: Dotcha) {
                     m.sheet = null
                     m.requestRegistration()
                 }
-                Note(tr("Connect your glasses in Meta AI and enable developer mode."), Modifier.padding(bottom = 12.dp))
+                Note(tr("You can sign in to ChatGPT without glasses."), Modifier.padding(bottom = 12.dp))
             } else {
                 DividerLine()
                 TextAction(tr("Unregister glasses"), true, canChange) { m.dialog = Dialog.Unregister }

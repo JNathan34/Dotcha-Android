@@ -1,6 +1,5 @@
 package uk.plexpoint.dotcha
 
-import android.annotation.SuppressLint
 import android.content.Context
 import android.content.MutableContextWrapper
 import android.graphics.Bitmap
@@ -12,7 +11,6 @@ import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
-import android.webkit.WebSettings
 import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -68,6 +66,14 @@ class DotBrowser(private val app: Context, private val lost: () -> Unit) : Signa
     var issue by mutableStateOf<String?>(null)
     var needsLogin by mutableStateOf(false)
     var locked = false
+        set(value) {
+            field = value
+            if (value) {
+                navigation.cancel()
+                web?.let { CookieManager.getInstance().setAcceptThirdPartyCookies(it, false) }
+            }
+        }
+    private val navigation = SignInNavigation()
     private var port by mutableStateOf<JavaScriptReplyProxy?>(null)
     val canLoad get() = origin == "chatgpt.com" && !busy && port != null
     private val pending = mutableMapOf<String, CompletableDeferred<JSONObject>>()
@@ -78,7 +84,7 @@ class DotBrowser(private val app: Context, private val lost: () -> Unit) : Signa
 
     fun bind(context: Context?) { wrapper.baseContext = context ?: app }
 
-    fun open() {
+    fun open(entry: LoginPolicy.Entry = LoginPolicy.Entry.SignIn) {
         locked = false
         issue = null
         origin = ""
@@ -87,7 +93,7 @@ class DotBrowser(private val app: Context, private val lost: () -> Unit) : Signa
         try {
             val page = obtainView()
             busy = true
-            page.loadUrl("https://chatgpt.com/")
+            navigation.open(page, entry)
         } catch (_: Exception) {
             busy = false
             issue = tr("Update Android System WebView to sign in securely.")
@@ -96,23 +102,12 @@ class DotBrowser(private val app: Context, private val lost: () -> Unit) : Signa
 
     internal fun obtainView(): WebView = web ?: createView().also { web = it }
 
-    @SuppressLint("SetJavaScriptEnabled")
     private fun createView(): WebView {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             throw UnsupportedOperationException("Isolated WebView required")
         }
         val view = WebView(wrapper)
-        view.settings.apply {
-            javaScriptEnabled = true
-            domStorageEnabled = true
-            allowFileAccess = false
-            allowContentAccess = false
-            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            setGeolocationEnabled(false)
-            setSupportMultipleWindows(false)
-            javaScriptCanOpenWindowsAutomatically = false
-            mediaPlaybackRequiresUserGesture = true
-        }
+        configureBrowser(view.settings)
         CookieManager.getInstance().setAcceptThirdPartyCookies(view, false)
         view.webChromeClient = object : WebChromeClient() {
             override fun onPermissionRequest(request: PermissionRequest) = request.deny()
@@ -148,15 +143,15 @@ class DotBrowser(private val app: Context, private val lost: () -> Unit) : Signa
             }
 
             override fun onPageFinished(view: WebView, url: String) {
-                if (web !== view || view.url != url) return
-                origin = LoginPolicy.allowedHost(url) ?: ""
+                if (web !== view) return
+                origin = LoginPolicy.completedHost(view.url, url, view.progress) ?: return
                 busy = false
                 CookieManager.getInstance().flush()
                 // Some versions deliver the first document-start message before WebView.url
                 // changes. The isolated script announces itself again once the DOM is ready.
                 if (origin == "chatgpt.com" && port == null) {
                     view.postDelayed({
-                        if (web === view && view.url == url && !busy && origin == "chatgpt.com" &&
+                        if (web === view && !busy && origin == "chatgpt.com" &&
                             port == null && issue == null) issue = tr("Reopen ChatGPT.")
                     }, 5500L)
                 }
@@ -172,6 +167,7 @@ class DotBrowser(private val app: Context, private val lost: () -> Unit) : Signa
 
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
                 if (view === web) {
+                    navigation.cancel()
                     resetPort()
                     web = null
                     origin = ""
@@ -225,6 +221,7 @@ class DotBrowser(private val app: Context, private val lost: () -> Unit) : Signa
         resetPort()
         locked = false
         val old = web
+        navigation.cancel()
         web = null
         origin = ""
         busy = false
@@ -309,7 +306,11 @@ class DotBrowser(private val app: Context, private val lost: () -> Unit) : Signa
         if (web !== page || !canLoad) throw webFailure("login", 0)
         if (result.length() == 0) throw Failure("No Dot found. Check your personal workspace and Dot settings in ChatGPT.")
         needsLogin = false
-        return List(result.length().coerceAtMost(25)) { Dot.from(result.getJSONObject(it)) }
+        val dots = List(result.length().coerceAtMost(25)) { Dot.from(result.getJSONObject(it)) }
+        // Multiple Dots can leave the account chooser open indefinitely.
+        // Cross-site cookies are no longer needed once the list has loaded.
+        page?.let { CookieManager.getInstance().setAcceptThirdPartyCookies(it, false) }
+        return dots
     }
 
     override suspend fun create(dot: Dot, sdp: String): Answer {

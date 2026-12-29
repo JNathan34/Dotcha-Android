@@ -19,6 +19,34 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ReleaseTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+
+    @Test fun developerSetupIsVisibleBeforeRegistrationAndTheGuideHasAFixedDestination() {
+        val model = ui.activity.model
+        ui.onNodeWithTag("diagnostics").performClick()
+        ui.onNodeWithText("Developer Mode").assertIsDisplayed()
+        assertNull(model.glasses.developerMode)
+        ui.onNodeWithText("Tap App version five times", substring = true).assertIsDisplayed()
+        ui.onNodeWithText("Register with Meta Wearables").performScrollTo().performClick()
+        val signup = org.robolectric.Shadows.shadowOf(ui.activity).nextStartedActivity
+        assertEquals("https://wearables.developer.meta.com/signup/landing/", signup.dataString)
+        assertEquals(android.content.Intent.ACTION_VIEW, signup.action)
+        ui.runOnIdle { model.back() }
+        ui.onNodeWithTag("start").performClick()
+        ui.onNodeWithText("Connect glasses").assertIsDisplayed().assertIsEnabled()
+        ui.onNodeWithText("Open Meta AI").assertIsDisplayed()
+        if (android.os.Build.VERSION.SDK_INT == 35) {
+            val file = File("build/screens/26-glasses-setup.png")
+            file.parentFile?.mkdirs()
+            val bitmap = ui.onNode(isDialog()).captureToImage().asAndroidBitmap()
+            file.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+        }
+        ui.onNodeWithText("Meta setup guide").performScrollTo().performClick()
+        val intent = org.robolectric.Shadows.shadowOf(ui.activity).nextStartedActivity
+        assertEquals("https://wearables.developer.meta.com/docs/develop/", intent.dataString)
+        assertEquals(android.content.Intent.ACTION_VIEW, intent.action)
+        assertFalse(model.cameraPending || model.registered || model.call.busy)
+    }
+
     @Test fun publicUpdatesStartEnabledWithoutSignInAndRespectTheSwitch() {
         val app = ui.activity.application as DotchaApp
         val updates = app.updates

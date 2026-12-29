@@ -32,6 +32,7 @@ class RegistrationTest {
             shadowOf(Looper.getMainLooper()).idle()
             assertFalse(glasses.info.available)
             assertFalse(glasses.registered)
+            assertNull(glasses.developerMode)
             assertFalse(glasses.registering)
             assertTrue(messages.isEmpty())
             val view = org.robolectric.Robolectric.buildActivity(android.app.Activity::class.java).setup()
@@ -51,6 +52,7 @@ class RegistrationTest {
                 }
                 assertTrue(glasses.registration.toString(), glasses.registered)
                 assertTrue(Wearables.isDevMode)
+                assertEquals(true, glasses.developerMode)
                 fun query(): Boolean {
                     val task = scope.async { glasses.checkCamera() }
                     repeat(200) {

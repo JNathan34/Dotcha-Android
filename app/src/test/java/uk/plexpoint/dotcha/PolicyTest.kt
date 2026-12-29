@@ -25,6 +25,20 @@ class PolicyTest {
         ).forEach { assertNull(it, LoginPolicy.allowedHost(it)) }
     }
 
+    @Test fun chatGptMayFinishOnANewPathButNeverOnAnotherHost() {
+        val login = LoginPolicy.Entry.SignIn.url
+        val home = LoginPolicy.Entry.Home.url
+        assertEquals("https://chatgpt.com/auth/login", login)
+        assertEquals("https://chatgpt.com/", LoginPolicy.Entry.Restore.url)
+        assertEquals("chatgpt.com", LoginPolicy.completedHost(home, login, 100))
+        assertEquals("chatgpt.com", LoginPolicy.completedHost(login, login, 95))
+        assertNull(LoginPolicy.completedHost(home, login, 75))
+        assertNull(LoginPolicy.completedHost(home, "https://auth.openai.com/", 100))
+        assertNull(LoginPolicy.completedHost("https://chatgpt.com.evil.test/", login, 100))
+        assertNull(LoginPolicy.completedHost(null, login, 100))
+        assertNull(LoginPolicy.completedHost(home, "http://chatgpt.com/", 100))
+    }
+
     @Test fun sessionKeysCannotEscapePathsOrChangeAccount() {
         assertTrue(dot.valid())
         assertTrue(dot.same(dot.copy(name = "Renamed")))

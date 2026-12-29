@@ -3,6 +3,7 @@ package uk.plexpoint.dotcha
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.webkit.WebView
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -17,8 +18,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.activity.compose.LocalActivity
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -48,12 +47,13 @@ fun DotchaRoot(m: Dotcha) {
         Box(Modifier.fillMaxSize().background(colors.paper).safeDrawingPadding().imePadding(),
             contentAlignment = Alignment.TopCenter) {
             // Keep the isolated document alive for signaling and receipts, including outside sign-in.
-            if (!login && web != null) BrowserView(m, Modifier.size(1.dp).alpha(0f), false)
-            Box(Modifier.widthIn(max = 600.dp).fillMaxSize().background(colors.paper)
-                .padding(horizontal = 20.dp, vertical = 12.dp)) {
+            if (!login && web != null) BrowserView(web, Modifier.size(1.dp).alpha(0f), false)
+            val frame = if (login) Modifier.fillMaxSize() else Modifier.widthIn(max = 600.dp)
+                .fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp)
+            Box(frame.background(colors.paper)) {
                 when (m.page) {
                     Page.Home -> Home(m)
-                    Page.Login -> Login(m)
+                    Page.Login -> SignInScreen(m, web)
                     Page.Choose -> ChooseDot(m)
                     Page.Camera -> Viewfinder(m)
                     Page.SavedPhoto -> PhotoReview(m)
@@ -68,14 +68,13 @@ fun DotchaRoot(m: Dotcha) {
 }
 
 @Composable
-fun Header(m: Dotcha, login: Boolean = false, camera: Boolean = false) {
+fun Header(m: Dotcha, camera: Boolean = false) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        if (login) IconTap(Symbol.Back, tr("Close")) { m.cancelLogin() }
         Column(Modifier.weight(1f)) {
             Label("Dotcha", size = 28, weight = FontWeight.Bold, tracking = -1.0f,
                 modifier = Modifier.semantics { heading() }, maxLines = 1)
-            if (!login && !camera) Note(tr("Your Dot just got eyes."), Modifier.padding(top = 1.dp))
+            if (!camera) Note(tr("Your Dot just got eyes."), Modifier.padding(top = 1.dp))
         }
         IconTap(Symbol.Glasses, tr("Connection details"), Modifier.testTag("diagnostics"), size = 30.dp) {
             m.sheet = Sheet.Connection
@@ -180,7 +179,7 @@ private fun Home(m: Dotcha) {
                     else -> tr("Sign in to ChatGPT")
                 }
                 Action(action, Modifier.weight(1f).testTag("dotVoice"),
-                    if (connected) Symbol.Call else Symbol.Person, enabled, busy = m.loading) {
+                    if (connected) Symbol.Call else Symbol.Person, enabled = !m.cameraPending && (!connected || enabled), busy = m.loading) {
                     if (connected) m.dial() else m.openLogin()
                 }
                 if (connected) {
@@ -263,58 +262,19 @@ fun RemoteSwitch(m: Dotcha, home: Boolean) {
 }
 
 @Composable
-private fun BrowserView(m: Dotcha, modifier: Modifier, interactive: Boolean) {
-    val web = m.browser.web ?: return
+internal fun BrowserView(web: WebView, modifier: Modifier, interactive: Boolean, fit: Boolean = false) {
     key(web) {
-        AndroidView(factory = {
+        AndroidView(factory = { context ->
             (web.parent as? ViewGroup)?.removeView(web)
-            web
-        }, modifier = modifier, update = {
-            it.importantForAccessibility = if (interactive) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-            it.isFocusable = interactive
-            it.isFocusableInTouchMode = interactive
-            it.isEnabled = interactive
-            if (!interactive) it.clearFocus()
+            SignInViewport(context, web)
+        }, modifier = modifier, update = { host ->
+            host.fitPage = fit
+            web.importantForAccessibility = if (interactive) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            web.isFocusable = interactive
+            web.isFocusableInTouchMode = interactive
+            web.isEnabled = interactive
+            if (!interactive) web.clearFocus()
         })
-    }
-}
-
-@Composable
-private fun Login(m: Dotcha) {
-    val browser = m.browser
-    val keyboard = LocalSoftwareKeyboardController.current
-    val focus = LocalFocusManager.current
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Header(m, login = true)
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(colors.panel).padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Label(if (m.simulated) "chatgpt.com" else browser.origin.ifEmpty { tr("Opening page") }, size = 14, color = colors.detail,
-                weight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1)
-            if (!m.simulated) IconTap(Symbol.Retry, tr("Reopen"), size = 18.dp, enabled = !m.loading) { browser.open() }
-            Box(Modifier.clickable { keyboard?.hide(); focus.clearFocus(); browser.web?.clearFocus() }
-                .heightIn(min = 46.dp).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
-                Label(tr("Done"), weight = FontWeight.Medium)
-            }
-        }
-        if (browser.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            when {
-                m.simulated -> Note(tr("Simulator · No account connected"))
-                browser.web != null -> BrowserView(m, Modifier.fillMaxSize(), !m.loading)
-                else -> Column(horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Action(tr("Update WebView"), Modifier.testTag("webViewUpdate"), Symbol.External) { m.updateWebView() }
-                    Action(tr("Reopen"), symbol = Symbol.Retry, primary = false) { browser.open() }
-                }
-            }
-        }
-        Note(browser.issue ?: when {
-            m.loading -> tr("Checking your Dot…")
-            m.simulated || browser.canLoad -> tr("Finish signing in, then load your Dot.")
-            else -> tr("Finish signing in and return to ChatGPT.")
-        }, Modifier.fillMaxWidth(), center = true)
-        Action(tr("Load my Dot"), Modifier.fillMaxWidth().testTag("loadDot"), Symbol.Person,
-            enabled = (browser.canLoad || m.simulated) && !m.loading, busy = m.loading) { m.loadDots() }
     }
 }
 

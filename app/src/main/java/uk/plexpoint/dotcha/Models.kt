@@ -34,6 +34,21 @@ fun validSdp(sdp: String): Boolean {
 }
 
 object LoginPolicy {
+    // Only explicit sign-in starts on the dedicated page. A stored account should
+    // resume on the ordinary site without encountering a fresh login prompt.
+    enum class Entry(val url: String, val interactive: Boolean) {
+        SignIn("https://chatgpt.com/auth/login", true),
+        Home("https://chatgpt.com/", true),
+        Restore("https://chatgpt.com/", false)
+    }
+
+    // pushState/replaceState can change the path before onPageFinished arrives.
+    // Never use the completion of an old host to mark a new host ready.
+    fun completedHost(current: String?, finished: String, progress: Int): String? {
+        val host = allowedHost(current) ?: return null
+        return host.takeIf { current == finished || (progress == 100 && allowedHost(finished) == host) }
+    }
+
     private val providers = setOf(
         "accounts.google.com", "appleid.apple.com", "account.apple.com", "login.live.com", "login.microsoftonline.com"
     )

@@ -1,6 +1,8 @@
 # Dotcha on your Galaxy S24 Ultra
 
-**Start with a camera test.** It needs your glasses and Meta AI, and works without a ChatGPT account. For calls, you need internet access and a personal ChatGPT Dot with calling enabled. No OpenAI API key is needed.
+**You can set up either connection first.** The glasses camera works without ChatGPT. You can sign in and call without registering the glasses. For calls, you need internet access and a personal ChatGPT Dot with calling enabled. No OpenAI API key is needed.
+
+If you have 1.0.2, open **Settings → App updates → Check now** for the new sign-in screen. [Sign-in help](#sign-in-to-chatgpt) · [Glasses setup](#let-meta-ai-connect-dotcha)
 
 ## Install the app
 
@@ -28,23 +30,42 @@ This is a privately signed ARM64 build, package `uk.plexpoint.dotcha`. If you ha
 
 ## Let Meta AI connect Dotcha
 
+**If Meta says you need a verified developer account**, tap **Register with Meta Wearables** in Dotcha or open [Wearables Developer Centre registration](https://wearables.developer.meta.com/signup/landing/). Complete the email check, account setup and review on Meta’s site. Use [Developer Centre login](https://wearables.developer.meta.com/devcenter/) if you already have a developer account.
+
+In the Developer Centre, check **Team → Verification**. For personal development, follow the individual verification steps Meta offers. Verifying an email alone does not complete identity verification. Under **Team → Members**, choose **Connect** for the personal account you use with your glasses in Meta AI. Follow the link Meta supplies. [Meta’s account-linking guidance](https://github.com/meta/meta-wearables-dat-ios/issues/407) covers the separate developer and personal accounts.
+
 **Meta AI currently allows one Developer Mode app at a time.** Approving Dotcha can switch glasses access away from another developer app. This happens when you grant access in Meta AI. It does not uninstall the previous app. [Meta’s developer support explanation](https://github.com/meta/meta-wearables-dat-android/issues/197)
 
 1. Put on your glasses. Turn on Bluetooth and Wi-Fi and check that Meta AI shows them as connected.
-2. In **Meta AI → Settings → App settings → App info**, look for **Developer Mode**. In some versions, **App info** is directly under Settings. If the switch is hidden, tap the app version five times. Enable it for the connected glasses. If prompted, complete [Meta’s developer setup](https://wearables.developer.meta.com/docs/develop/) using your linked account. This is separate from Android USB debugging.
-3. In Dotcha, tap **Register glasses in Meta AI → Continue**, grant **Nearby devices**, and approve the request in Meta AI. Return to Dotcha. The glasses icon opens connection details, including the Developer Mode and camera permission status.
-4. Select **Preview** beside **Connect camera**, tap the camera button, and allow the glasses camera in Meta AI. Keep the phone unlocked during setup.
-5. Wait for **Ready to shoot**, then press the round shutter. Use **Save to Gallery** if you want the original under **Pictures/Dotcha**. Close the photo, then use the square stop button to end the preview. Try **High resolution** for a single still without a viewfinder.
+2. In the **Meta AI app**, open your profile or the main menu and choose **App settings → App info**. Some versions put **App info** directly under **Settings**. Tap **App version** five times to reveal **Developer Mode**. Enable it for your connected glasses. If prompted, complete [Meta’s developer setup](https://wearables.developer.meta.com/docs/develop/) using your linked account. Samsung Developer options and USB debugging are separate.
+3. Check the glasses row in **App info**. If **DAT SDK** says **Not installed**, tap **Install** and wait for a version number. [Meta support describes the steps](https://github.com/meta/meta-wearables-dat-android/issues/129). If Meta AI shows “This app can’t connect to your glasses”, dismiss it and finish steps 1–3 before trying again.
+4. In Dotcha, tap **Register glasses in Meta AI → Connect glasses**, grant **Nearby devices**, and approve the request in Meta AI. Return to Dotcha. The glasses icon opens connection details. Developer Mode reads **Not checked** until Meta AI confirms registration.
+5. Select **Preview** beside **Connect camera**, tap the camera button, and allow the glasses camera in Meta AI. Keep the phone unlocked during setup.
+6. Wait for **Ready to shoot**, then press the round shutter. Use **Save to Gallery** if you want the original under **Pictures/Dotcha**. Close the photo, then use the square stop button to end the preview. Try **High resolution** for a single still without a viewfinder.
+
+<details>
+<summary>See the glasses setup screen</summary>
+<img src="https://raw.githubusercontent.com/JNathan34/Dotcha-Android/main/docs/screens/glasses-setup.png" width="340" alt="Dotcha setup instructions and Open Meta AI button">
+</details>
+
+## Sign in to ChatGPT
+
+1. Tap **Sign in to ChatGPT**. Check the site address before entering your details. Dotcha opens [ChatGPT’s sign-in page](https://chatgpt.com/auth/login) directly. Use a sign-in method enabled on the account that owns your Dot.
+2. **If the page dims and the form is missing**, hide the keyboard and tap **Fit page** at the top. On smaller screens, look under **…**. This reframes the current page without reloading it. Tap **Actual size** to switch back.
+3. To restart the sign-in flow, choose **… → Sign-in page**. If you are already signed in, choose **… → ChatGPT home**. These options navigate away from the current form. **Done** hides the keyboard.
+4. After you return to `chatgpt.com`, tap **Load my Dot**. Pick your Dot if several appear. If the list is empty, check the account, personal workspace and Dot availability.
+
+Dotcha uses its own browser session. Signing in to Chrome or the ChatGPT app separately does not sign you in here. If a provider refuses embedded sign-in, use another method already enabled on your account. [OpenAI’s login help](https://help.openai.com/en/articles/7426629-why-cant-i-log-in-to-chatgpt) covers verification loops and account-specific errors. Update Android System WebView through Google Play if Dotcha offers **Update WebView**. Keep passwords and verification codes private.
 
 ## Make a call
 
-1. Tap **Sign in to ChatGPT**. Check the address before entering your details. Once you return to `chatgpt.com` and loading finishes, tap **Load my Dot**. Pick your Dot if several appear.
+1. [Sign in to ChatGPT](#sign-in-to-chatgpt) and load your Dot.
 2. Allow the microphone for calls and notifications for call controls. The **Glasses remote** switch defaults to on. Turn it off if you prefer to call only from the screen.
 3. Tap **Call [name]**. You can also call without glasses. Wait for **In call** and check the audio route before speaking. The sliders beside the call button open call options without dialling.
 4. For a first photo question, point at a harmless object or a written number. Tap **Take a photo**, edit the question, check the destination and choose **Send photo** or **Discard**. Leaving the app clears an unapproved review.
 5. **Message accepted** confirms the post. **Photo verified** means the receipt identified the attachment. Check the chat if you see **Receipt unknown**. Cancelling a transfer cannot recall a file already uploaded. Dotcha does not automatically resend it.
 
-Dotcha follows [the original project’s unofficial ChatGPT integration](https://github.com/incago/Dotcha). Your account, workspace, provider sign-in rules and service changes can affect access. Use a personal Dot with calling enabled. If the sign-in screen offers **Update WebView**, update Android System WebView through Google Play and reopen Dotcha. If a provider declines embedded sign-in, use another normal sign-in method offered for your account.
+Dotcha follows [the original project’s unofficial ChatGPT integration](https://github.com/incago/Dotcha). Your account, workspace, provider sign-in rules and service changes can affect access. Use a personal Dot with calling enabled.
 
 ## Use the glasses controls
 

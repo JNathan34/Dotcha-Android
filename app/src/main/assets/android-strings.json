@@ -1,4 +1,106 @@
 {
+  "First, verify your developer account and link the account you use in Meta AI under Team → Members.": {
+    "es": "Primero verifica tu cuenta de desarrollador y vincula la cuenta que usas en Meta AI en Equipo → Miembros.",
+    "ko": "먼저 개발자 계정을 인증하고 팀 → 멤버에서 Meta AI에 사용하는 계정을 연결하세요.",
+    "ja": "まず開発者アカウントを認証し、チーム → メンバーで Meta AI で使うアカウントをリンクします。",
+    "zh-Hans": "请先验证开发者账号，然后在团队 → 成员中关联你在 Meta AI 中使用的账号。"
+  },
+  "Register with Meta Wearables": {
+    "es": "Registrarse en Meta Wearables",
+    "ko": "Meta Wearables에 등록하기",
+    "ja": "Meta Wearables に登録",
+    "zh-Hans": "注册 Meta Wearables"
+  },
+  "Sign-in options": {
+    "es": "Opciones de inicio de sesión",
+    "ko": "로그인 옵션",
+    "ja": "ログインオプション",
+    "zh-Hans": "登录选项"
+  },
+  "Sign-in page": {
+    "es": "Página de inicio de sesión",
+    "ko": "로그인 페이지",
+    "ja": "ログインページ",
+    "zh-Hans": "登录页面"
+  },
+  "ChatGPT home": {
+    "es": "Inicio de ChatGPT",
+    "ko": "ChatGPT 홈",
+    "ja": "ChatGPT ホーム",
+    "zh-Hans": "ChatGPT 首页"
+  },
+  "Fit page": {
+    "es": "Ajustar",
+    "ko": "화면 맞춤",
+    "ja": "画面に合わせる",
+    "zh-Hans": "适应屏幕"
+  },
+  "Actual size": {
+    "es": "Tamaño real",
+    "ko": "원래 크기",
+    "ja": "元のサイズ",
+    "zh-Hans": "实际大小"
+  },
+  "Page dimmed? Tap Fit page to see the whole form.": {
+    "es": "¿Se oscureció la página? Pulsa Ajustar para ver el formulario completo.",
+    "ko": "화면이 어두워졌나요? 화면 맞춤을 눌러 전체 양식을 확인하세요.",
+    "ja": "画面が暗くなったら「画面に合わせる」をタップしてフォーム全体を表示します。",
+    "zh-Hans": "页面变暗了？轻点“适应屏幕”以查看完整表单。"
+  },
+  "Check Meta AI setup": {
+    "es": "Comprueba la configuración de Meta AI",
+    "ko": "Meta AI 설정 확인",
+    "ja": "Meta AI の設定を確認",
+    "zh-Hans": "检查 Meta AI 设置"
+  },
+  "Meta AI hasn’t confirmed the connection.": {
+    "es": "Meta AI aún no ha confirmado la conexión.",
+    "ko": "Meta AI에서 아직 연결을 확인하지 않았어요.",
+    "ja": "Meta AI でまだ接続が確認されていません。",
+    "zh-Hans": "Meta AI 尚未确认连接。"
+  },
+  "1. Connect your glasses in Meta AI. Open your profile → App settings → App info.": {
+    "es": "1. Conecta las gafas en Meta AI. Abre tu perfil → Ajustes de la app → Información de la app.",
+    "ko": "1. Meta AI에서 안경을 연결하세요. 프로필 → 앱 설정 → 앱 정보로 이동하세요.",
+    "ja": "1. Meta AI でメガネを接続し、プロフィール → アプリ設定 → アプリ情報を開きます。",
+    "zh-Hans": "1. 在 Meta AI 中连接眼镜。打开个人资料 → 应用设置 → 应用信息。"
+  },
+  "2. Tap App version five times. Turn on Developer Mode for your glasses and finish any account checks.": {
+    "es": "2. Pulsa Versión de la app cinco veces. Activa el modo de desarrollador de tus gafas y completa las verificaciones de la cuenta.",
+    "ko": "2. 앱 버전을 다섯 번 누르세요. 안경의 개발자 모드를 켜고 계정 확인을 완료하세요.",
+    "ja": "2. アプリのバージョンを5回タップします。メガネの開発者モードをオンにして、求められたアカウント確認を済ませます。",
+    "zh-Hans": "2. 连点五次应用版本。为眼镜开启开发者模式，并按提示完成账号验证。"
+  },
+  "3. If DAT SDK says Not installed, tap Install. Wait for a version number, then return to Dotcha.": {
+    "es": "3. Si DAT SDK indica Sin instalar, pulsa Instalar. Espera a que aparezca una versión y vuelve a Dotcha.",
+    "ko": "3. DAT SDK에 미설치로 표시되면 설치를 누르세요. 버전 번호가 표시되면 Dotcha로 돌아오세요.",
+    "ja": "3. DAT SDK が未インストールの場合は「インストール」をタップ。バージョン番号が表示されたら Dotcha に戻ります。",
+    "zh-Hans": "3. 如果 DAT SDK 显示未安装，请轻点安装。看到版本号后返回 Dotcha。"
+  },
+  "Meta setup guide": {
+    "es": "Guía de configuración de Meta",
+    "ko": "Meta 설정 가이드",
+    "ja": "Meta 設定ガイド",
+    "zh-Hans": "Meta 设置指南"
+  },
+  "Connect glasses": {
+    "es": "Conectar gafas",
+    "ko": "안경 연결",
+    "ja": "メガネを接続",
+    "zh-Hans": "连接眼镜"
+  },
+  "In Meta AI, open App settings → App info. Tap App version five times to reveal Developer Mode.": {
+    "es": "En Meta AI, abre Ajustes de la app → Información de la app. Pulsa Versión de la app cinco veces para ver el modo de desarrollador.",
+    "ko": "Meta AI에서 앱 설정 → 앱 정보를 여세요. 앱 버전을 다섯 번 누르면 개발자 모드가 표시돼요.",
+    "ja": "Meta AI でアプリ設定 → アプリ情報を開きます。アプリのバージョンを5回タップすると開発者モードが表示されます。",
+    "zh-Hans": "在 Meta AI 中打开应用设置 → 应用信息。连点五次应用版本即可显示开发者模式。"
+  },
+  "You can sign in to ChatGPT without glasses.": {
+    "es": "Puedes iniciar sesión en ChatGPT sin las gafas.",
+    "ko": "안경 없이도 ChatGPT에 로그인할 수 있어요.",
+    "ja": "メガネがなくても ChatGPT にログインできます。",
+    "zh-Hans": "无需眼镜也可以登录 ChatGPT。"
+  },
   "Your Dot just got eyes.": {
     "es": "Tu Dot ya puede ver.",
     "ko": "Dot에게 눈이 생겼어요.",

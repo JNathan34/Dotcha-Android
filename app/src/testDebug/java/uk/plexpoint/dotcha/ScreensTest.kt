@@ -256,11 +256,33 @@ class ScreensTest {
     @Test fun registrationExplainsDeveloperModeBeforeLeavingDotcha() {
         tap("start")
         ui.onNodeWithText("Open Meta AI").assertIsDisplayed()
+        ui.onNodeWithText("App version five times", substring = true).assertIsDisplayed()
+        ui.onNodeWithText("DAT SDK", substring = true).assertIsDisplayed()
+        ui.onNodeWithText("Connect glasses").assertIsDisplayed()
         ui.onNodeWithText("one Developer Mode app", substring = true).assertIsDisplayed()
+        ui.onNodeWithText("Meta setup guide").performScrollTo().assertIsDisplayed()
         ui.onNodeWithText("Cancel").performClick()
         ui.onNodeWithTag("home").assertIsDisplayed()
         assertFalse(model.cameraPending || model.glasses.registering || model.call.busy)
         assertNull(model.latest)
+    }
+
+    @Test fun registrationFailureShowsHelpAndALateErrorNeverCoversChatGpt() {
+        ui.runOnIdle { model.registrationFailed("Connection declined") }
+        ui.onNodeWithText("Check Meta AI setup").assertIsDisplayed()
+        ui.onNodeWithText("Connection declined").assertIsDisplayed()
+        ui.onNodeWithText("Cancel").performClick()
+        ui.runOnIdle {
+            model.page = Page.Login
+            model.registrationFailed("Confirmation timed out")
+        }
+        ui.onNodeWithTag("signInScreen").assertIsDisplayed()
+        assertNull(model.problem)
+        assertNull(model.dialog)
+        assertNull(model.dot)
+        tap("closeSignIn")
+        tap("start")
+        ui.onNodeWithText("Confirmation timed out").assertIsDisplayed()
     }
 
     @Test fun anOldNotificationCannotMuteOrHangUpTheNextCall() {

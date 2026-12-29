@@ -72,7 +72,9 @@ class Dotcha(val app: DotchaApp) {
     val browser: DotBrowser = DotBrowser(app) { pageLost() }
     val metrics = Metrics(app)
     val audio: AudioRoutes = AudioRoutes(app) { scope.launch { call.end("Call ended because another app is using audio.") } }
-    val glasses: MetaGlasses = MetaGlasses(app, scope, { glassesChanged() }, { report(it) })
+    val glasses: MetaGlasses = MetaGlasses(app, scope, { glassesChanged() }, ::report, ::registrationFailed)
+    var registrationIssue by mutableStateOf<String?>(null)
+        private set
     val camera: MetaCamera = MetaCamera(app, scope, glasses, { vision.shutter() }, { cameraFailed(it) })
     val reminders = StandbyNotice(app, storage)
     val remote: Remote = Remote(this)
@@ -308,7 +310,7 @@ class Dotcha(val app: DotchaApp) {
         accountJob = scope.launch {
             restoring = true
             storage.signInOpened = true
-            browser.open()
+            browser.open(LoginPolicy.Entry.Restore)
             try {
                 if (!browser.waitForPage()) throw Failure("Sign in to ChatGPT and load your Dot.")
                 val list = browser.list()
@@ -454,9 +456,22 @@ class Dotcha(val app: DotchaApp) {
     }
 
     private fun registrationCompleted() {
+        if (glasses.registered) {
+            registrationIssue = null
+            if (dialog == Dialog.Register) dialog = null
+        }
         if (!requestedRegistration || !visible || !glasses.registered) return
         requestedRegistration = false
         if (dot != null && options.remote && !call.busy) ensureRemotePermissions()
+    }
+
+    internal fun registrationFailed(message: String) {
+        requestedRegistration = false
+        registrationIssue = message
+        // A late error from Meta AI must not cover another provider's sign-in page.
+        if (page == Page.Home && sheet == null && dialog == null && !call.busy && !simulated && !registered) {
+            dialog = Dialog.Register
+        }
     }
 
     fun requestRegistration() {
@@ -467,6 +482,7 @@ class Dotcha(val app: DotchaApp) {
     fun register(remove: Boolean = false) {
         if (call.busy || standalone || cameraPending) return
         val view = activity ?: return
+        registrationIssue = null
         cameraJob = scope.launch {
             cameraPending = true
             try {
@@ -627,6 +643,12 @@ class Dotcha(val app: DotchaApp) {
         val store = Intent(Intent.ACTION_VIEW, "https://play.google.com/store/apps/details?id=com.facebook.stella".toUri())
         runCatching { activity?.startActivity(launch ?: store) }
             .onFailure { report(tr("Install Meta AI and connect your glasses first.")) }
+    }
+
+    fun openMetaGuide(signUp: Boolean = false) {
+        val guide = if (signUp) "https://wearables.developer.meta.com/signup/landing/".toUri()
+            else "https://wearables.developer.meta.com/docs/develop/".toUri()
+        runCatching { activity?.startActivity(Intent(Intent.ACTION_VIEW, guide)) }.onFailure { openMeta() }
     }
 
     fun network(): String {

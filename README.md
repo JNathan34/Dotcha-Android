@@ -15,7 +15,7 @@
 **Galaxy S24 Ultra · Android 13+ · ARM64**<br>
 This native Kotlin and Jetpack Compose port of [incago/Dotcha, iOS build 51](https://github.com/incago/Dotcha/tree/93fa7a84f8a3d1317cac06365f08a346384fbed5) runs alongside Meta AI. Pair your glasses there, then try the standalone camera in Dotcha before signing into ChatGPT.
 
-> **Using 1.0.0 or 1.0.1?** Install the [latest signed APK](https://github.com/JNathan34/Dotcha-Android/releases/latest) over the existing app once. Open Dotcha to start automatic updates. Your settings and sign-in stay in place.
+> **Trouble signing in or connecting glasses?** [Version 1.0.3](https://github.com/JNathan34/Dotcha-Android/releases/tag/v1.0.3) opens the ChatGPT sign-in page directly. Tap **Fit page** if a dialog is cut off. For the glasses, follow [Meta AI setup](docs/INSTALL.md#let-meta-ai-connect-dotcha). The two connections work independently.
 
 ## Screenshots
 
@@ -51,7 +51,7 @@ Only published stable releases trigger updates. See the [update guide](docs/INST
 
 The original uses unofficial ChatGPT interfaces, as does this port. Calls require an eligible personal Dot and a working embedded sign-in. Service changes can break the integration. There is no API key, companion server or custom account backend. Use the [setup guide](docs/INSTALL.md) to check the camera independently of the account.
 
-**Developer Mode.** This personal build sets the Meta app ID and client token to `0`. Enable Developer Mode for your glasses in Meta AI. [Meta reports a one-app limit in Developer Mode](https://github.com/meta/meta-wearables-dat-android/issues/197). Connecting Dotcha may change which developer app can use the glasses.
+**Developer Mode.** This personal build sets the Meta app ID and client token to `0`. [Register with Meta Wearables](https://wearables.developer.meta.com/signup/landing/), finish verification, link the personal account used in Meta AI and enable Developer Mode for your glasses. [Meta reports a one-app limit in Developer Mode](https://github.com/meta/meta-wearables-dat-android/issues/197). Connecting Dotcha may change which developer app can use the glasses.
 
 ## Android-specific behaviour
 
@@ -62,7 +62,7 @@ The original uses unofficial ChatGPT interfaces, as does this port. Calls requir
 | Shortcuts | Long-press the app icon for **Call Dot** and **Auto-connect glasses**. These are launcher shortcuts. No system automation is installed. |
 | Photo transport | The Meta SDK chooses the link. Connection details report an unknown transfer route when the SDK cannot identify the route. |
 | Speech | English uses the bundled small Vosk model on a copy of the WebRTC microphone frames. Other languages request Android on-device recognition from the same audio via a pipe. Device and language support varies. |
-| Sign-in | Requires an Android System WebView with isolated JavaScript execution worlds. The native channel accepts the exact ChatGPT HTTPS origin in the main frame. If support is missing, update the provider in Google Play. |
+| Sign-in | A full-width Android System WebView opens the [sign-in page](https://chatgpt.com/auth/login) after layout. **Fit page** expands the page area without reloading. The isolated native channel accepts the exact ChatGPT HTTPS origin in the main frame. If isolated execution is unavailable, update the provider in Google Play. |
 
 ## Build
 
@@ -70,7 +70,7 @@ This is an independent Android Studio project. The iOS checkout is optional and 
 
 - Use a recent Android Studio with its bundled JDK, the Android 37 SDK and Android SDK Build Tools 36.0.0. This project was built with JBR 25, Gradle 9.8.2, Android Gradle Plugin 9.4.1 and Kotlin Compose compiler 2.4.20.
 - Set `ANDROID_HOME` and `JAVA_HOME` or open the project in Android Studio. The first build downloads Maven and Gradle dependencies. The project uses Google Maven and Maven Central.
-- Minimum Android 13 (API 33). Target API 36. Version 1.0.2, code 53. The release APK is ARM64. The debug app uses a separate package with the `.debug` suffix and cannot install release updates.
+- Minimum Android 13 (API 33). Target API 36. Version 1.0.3, code 54. The release APK is ARM64. The debug app uses a separate package with the `.debug` suffix and cannot install release updates.
 
 On Windows PowerShell, from this folder, run the following commands.
 
@@ -92,7 +92,7 @@ See [Publishing a signed release](docs/RELEASING.md) for the local build, verifi
 
 ## Privacy and data
 
-The WebView keeps its own site data. Dotcha stores selection IDs, local settings, pending call IDs, a fingerprint for the approved device/output pairing, any enabled hands-free grant and a small log of recovery outcomes. The updater makes anonymous requests to GitHub. Version 1.0.2 discards any update credential saved by 1.0.1 and preserves your update preference. Android backup and device transfer are excluded. The Meta SDK analytics opt-out is set.
+The WebView keeps its own site data, separate from Chrome and the ChatGPT app. It allows third-party cookies during interactive sign-in for provider and verification screens. It blocks them again when Dots load, during calls and when restoring an account. Dotcha stores selection IDs, local settings, pending call IDs, a fingerprint for the approved device/output pairing, any enabled hands-free grant and a small log of recovery outcomes. The updater makes anonymous requests to GitHub. Versions from 1.0.2 discard any update credential saved by 1.0.1 and preserve your update preference. Android backup and device transfer are excluded. The Meta SDK analytics opt-out is set.
 
 ChatGPT receives live call audio. A submitted photo question sends one JPEG and its text. The standalone camera holds the latest image in memory and saves to the Gallery only on request. Call measurements and command outcomes are kept in memory, with no saved microphone recordings or transcripts. Keep private objects out of view during tests. Nearby voices can trigger hands-free commands.
 

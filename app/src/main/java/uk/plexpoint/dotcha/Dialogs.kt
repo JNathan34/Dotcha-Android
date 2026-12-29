@@ -33,16 +33,29 @@ fun Dialogs(m: Dotcha) {
     val dot = request?.dot?.name ?: m.dot?.name ?: "Dot"
     val close = { m.dialog = null }
     if (dialog == Dialog.Register) {
+        val failure = m.registrationIssue
         AlertDialog(onDismissRequest = close,
-            title = { Label(tr("Register glasses in Meta AI"), size = 20, weight = FontWeight.Bold) },
+            title = { Label(tr(if (failure == null) "Register glasses in Meta AI" else "Check Meta AI setup"),
+                size = 20, weight = FontWeight.Bold) },
             text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Label(tr("In Meta AI, open Settings → App info, tap the app version five times if needed, then enable Developer Mode for your glasses."))
-                    Label(tr("Meta AI allows one Developer Mode app at a time. Approving Dotcha can replace another app’s glasses access."), color = colors.detail)
-                    TextAction(tr("Open Meta AI")) { m.openMeta() }
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (failure != null) Label(failure, color = colors.caution)
+                    Label(tr("First, verify your developer account and link the account you use in Meta AI under Team → Members."))
+                    TextAction(tr("Register with Meta Wearables")) { m.openMetaGuide(signUp = true) }
+                    Label(tr("1. Connect your glasses in Meta AI. Open your profile → App settings → App info."))
+                    Label(tr("2. Tap App version five times. Turn on Developer Mode for your glasses and finish any account checks."))
+                    Label(tr("3. If DAT SDK says Not installed, tap Install. Wait for a version number, then return to Dotcha."))
+                    Action(tr("Open Meta AI"), Modifier.fillMaxWidth(), Symbol.External, compact = true) { m.openMeta() }
+                    Note(tr("Meta AI allows one Developer Mode app at a time. Approving Dotcha can replace another app’s glasses access."))
+                    TextAction(tr("Meta setup guide")) { m.openMetaGuide() }
                 }
             },
-            confirmButton = { TextButton(onClick = { close(); m.register() }) { Label(tr("Continue"), weight = FontWeight.SemiBold) } },
+            confirmButton = {
+                TextButton(enabled = !m.glasses.registering && !m.cameraPending, onClick = { close(); m.register() }) {
+                    Label(tr(if (m.glasses.registering) "Registering" else "Connect glasses"),
+                        color = if (m.glasses.registering) colors.muted else colors.ink, weight = FontWeight.SemiBold)
+                }
+            },
             dismissButton = { TextButton(onClick = close) { Label(tr("Cancel")) } })
         return
     }

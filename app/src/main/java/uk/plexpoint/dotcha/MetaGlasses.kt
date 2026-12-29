@@ -19,6 +19,7 @@ import com.meta.wearable.dat.core.types.HingeState
 import com.meta.wearable.dat.core.types.LinkState
 import com.meta.wearable.dat.core.types.Permission
 import com.meta.wearable.dat.core.types.PermissionStatus
+import com.meta.wearable.dat.core.types.RegistrationError
 import com.meta.wearable.dat.core.types.RegistrationState
 import com.meta.wearable.dat.core.types.WearablesError
 import kotlinx.coroutines.CancellationException
@@ -45,14 +46,17 @@ class MetaGlasses(
     private val app: Context,
     private val scope: CoroutineScope,
     private val changed: () -> Unit,
-    private val report: (String) -> Unit
+    private val report: (String) -> Unit,
+    private val registrationFailed: (String) -> Unit = report
 ) {
     var initialized by mutableStateOf(false)
         private set
     var registration by mutableStateOf(RegistrationState.UNAVAILABLE)
         private set
     val registered get() = registration == RegistrationState.REGISTERED
-    val developerMode get() = registered && Wearables.isDevMode
+    // The SDK reports the type of a successful registration, not the position
+    // of the toggle inside Meta AI before the app has been approved.
+    val developerMode: Boolean? get() = if (registered) Wearables.isDevMode else null
     val registering get() = registration == RegistrationState.REGISTERING || registration == RegistrationState.UNREGISTERING
     var info by mutableStateOf(GlassesInfo())
         private set
@@ -61,6 +65,7 @@ class MetaGlasses(
         private set
     private var permissionQuery: Job? = null
     private var registrationTimeout: Job? = null
+    private var removing = false
     val hasBluetooth get() = app.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
 
     fun start() {
@@ -81,7 +86,7 @@ class MetaGlasses(
         scope.launch {
             Wearables.registrationState.collect {
                 registration = it
-                if (!registering && registered) registrationTimeout?.cancel()
+                if (!registering && (registered != removing)) registrationTimeout?.cancel()
                 if (registered) refreshPermission() else allowed = null
                 changed()
             }
@@ -89,7 +94,14 @@ class MetaGlasses(
         scope.launch {
             Wearables.registrationErrorStream.collect {
                 registrationTimeout?.cancel()
-                report(tr("Registration failed. Check developer mode in Meta AI. %@", it.getLocalizedDescription(app)))
+                when {
+                    it == RegistrationError.META_AI_NOT_INSTALLED ->
+                        report(tr("Install Meta AI and connect your glasses first."))
+                    it == RegistrationError.ALREADY_REGISTERED && registered -> Unit
+                    it == RegistrationError.ALREADY_UNREGISTERED && !registered -> Unit
+                    removing || !BuildConfig.META_DEVELOPMENT -> report(tr("Meta AI couldn’t complete the request. Try again."))
+                    else -> registrationFailed(it.getLocalizedDescription(app))
+                }
             }
         }
         scope.launch {
@@ -135,14 +147,20 @@ class MetaGlasses(
             return
         }
         try {
-            if (remove) Wearables.startUnregistration(activity) else Wearables.startRegistration(activity)
             registrationTimeout?.cancel()
+            removing = remove
             registrationTimeout = scope.launch {
                 delay(90000)
-                if (registered == remove) report(tr("Finish registering in Meta AI"))
+                if (registered == remove) {
+                    if (remove || !BuildConfig.META_DEVELOPMENT) report(tr("Meta AI couldn’t complete the request. Try again."))
+                    else registrationFailed(tr("Meta AI hasn’t confirmed the connection."))
+                }
             }
+            if (remove) Wearables.startUnregistration(activity) else Wearables.startRegistration(activity)
         } catch (_: Exception) {
-            report(tr("Meta AI couldn’t complete the request. Try again."))
+            registrationTimeout?.cancel()
+            if (remove || !BuildConfig.META_DEVELOPMENT) report(tr("Meta AI couldn’t complete the request. Try again."))
+            else registrationFailed(tr("Meta AI couldn’t complete the request. Try again."))
         }
     }
 

@@ -10,10 +10,11 @@ The Windows checks use local fixtures and Robolectric's Android framework and na
 | Android screens | Compose interactions, dark mode, five languages, portrait layouts from 320 to 412 dp wide, landscape, review, keyboard editing, cancellation, call state, reconnect, diagnostics, settings and history. Renders are in [screens](screens). |
 | Call safety | An ordinary relaunch and a public callback URI do not dial. Old notification controls cannot affect the next call. Standby reminders require permission, have no call actions and respect the 15-minute limit. Late creation, cancellation, server cleanup, conflicts, microphone state and audio-only offers are tested. |
 | Photos | I420 conversion, resizing, manual review and discard, in-flight cancellation, receipt validation and destination changes use local images and scripted responses. |
-| Meta | Actual SDK initialization and Mock Device Kit registration state on the JVM. The no-companion-app and no-glasses paths are covered. |
+| Meta | Actual SDK initialization and Mock Device Kit registration state on the JVM. Tests cover the [setup dialog](screens/glasses-setup.png), its guide link, unknown Developer Mode status, missing companion app, missing glasses and a late error during sign-in. |
 | Commands | Language parsing, negation, confirmation, expiry, mute, physical shutter filtering and binding of consent to the glasses, audio output and Dot thread. |
 | English speech | A separate PC test using the packaged model and two synthetic voices in 10 ms PCM chunks matched the four commands per voice and rejected eleven other utterances per voice. This does not measure microphone, noise or accent performance on a phone. |
 | Browser contract | Node tests run the supplied signalling and photo scripts and the Android wrapper against local, synthetic web responses. |
+| Sign-in layout | Compose tests cover 384 dp portrait, 320 dp portrait and 832 dp landscape widths. JVM tests check the dedicated login and saved-session destinations, waiting for layout, cancelling navigation, the viewport and hit testing after scaling. A test-only WebView shadow applies the parent’s bounds because Robolectric has no Chromium layout provider. |
 | Update screen | Release UI tests on Android 14, 15 and 16 verify automatic scheduling at launch, the absence of a token form, the manual check button, the on/off switch and navigation back to Settings. |
 | Release feed | Tests cover numeric version order, duplicate or missing APKs, prereleases, digest and size checks, restricted redirects, partial transfers, anonymous requests to both the API and the download host, and recovery after a rate limit or missing release. |
 | Installation policy | Simulated jobs and installer responses cover unmetered scheduling, idle retries, revoked releases, permission gates, a call starting while staging, mismatched certificates and package names, and Android confirmation or cancellation. |
@@ -21,7 +22,9 @@ The Windows checks use local fixtures and Robolectric's Android framework and na
 
 The release was built and signed on Windows. The phone and paired glasses were unavailable during testing. The Windows Android Emulator could not boot with software CPU emulation. Physical Bluetooth routing, real account access, WebView provider compatibility, a live Dot call, camera transfer, lock-screen gestures and Samsung background behaviour remain unverified.
 
-The compiled Android release client downloaded the signed 1.0.1 APK from the live public GitHub release on a desktop JVM without credentials. The bytes matched the local APK. This verifies the anonymous feed and download path. Samsung background scheduling and installation still require a phone test.
+A desktop Chromium check used the local oversized panel in `WebChannelTest` at five viewport sizes. The panel became visible and accepted a tap after resizing. The live ChatGPT sign-in page presented a browser verification challenge during the signed-out desktop check. No credentials were supplied. A successful sign-in and Dot discovery still need testing on the phone.
+
+The compiled Android release client checks the public GitHub release on a desktop JVM without credentials. See the verification report attached to each release for the build and signing results. Samsung background scheduling and installation still require a phone test.
 
 ## Update check on the phone
 
@@ -38,7 +41,7 @@ For the offline UI demo, install a debug build, open the glasses icon and enable
 
 ## Android-only tests
 
-Six instrumentation cases compile with `:app:assembleDebugAndroidTest`. Run them on an isolated Android test device with a current WebView. First check `adb devices -l`. Use a dedicated target and the debug package only. Do not run the connected suite across unrelated devices.
+Seven instrumentation cases compile with `:app:assembleDebugAndroidTest`. Run them on an isolated Android test device with a current WebView. First check `adb devices -l`. Use a dedicated target and the debug package only. Do not run the connected suite across unrelated devices.
 
 ```powershell
 $env:ANDROID_SERIAL = '<authorized-test-device-serial>'
@@ -47,9 +50,9 @@ $env:ANDROID_SERIAL = '<authorized-test-device-serial>'
 
 - `WearablesTest` uses Meta’s Mock Device Kit for wear state and camera permission, session reuse and full still capture, preview and still capture, and capture-button filtering. Its native Android pairing library cannot run in the Windows JVM.
 - `NativeAudioTest` uses two local WebRTC peers. Recording and playout stay disabled. It checks audio-only SDP, connectivity, an output signal over the data channel and cleanup.
-- `WebChannelTest` uses empty local documents with network blocked. It checks the private world, top-level origin and the response path. No user account is involved.
+- `WebChannelTest` uses local documents with networking blocked. It checks the private world, top-level origin, cookie policy and the response path. It also resizes a clipped panel and sends a tap to the actual WebView. No user account is involved.
 
-These six cases are **compiled and unrun** until executed on Android.
+These seven cases are **compiled and unrun** until executed on Android.
 
 ## First test on an S24 Ultra
 
@@ -57,7 +60,7 @@ Use a spare piece of paper with a random number as the only photo subject. Keep 
 
 1. Follow [installation](INSTALL.md) and check that Dotcha launches without calling or requesting the phone camera. Open the glasses icon and confirm that the registration and wear state reflect Meta AI.
 2. Before signing in, preview the glasses camera. Take one photo, save it, and verify a single original under **Pictures/Dotcha**. Stop the camera. Try a high-resolution still and confirm the preview stays closed.
-3. Sign in with an eligible account, select the correct Dot, place an unlocked call, and confirm that the glasses carry both microphone and playback audio. Mute and unmute from the app and notification. End the call and verify the microphone indicator clears.
+3. Open **Sign in to ChatGPT**. Check that the form is visible and that tapping **Fit page** preserves its state. Open and dismiss the keyboard, switch back to **Actual size** and complete sign-in. Select the correct Dot, place an unlocked call and confirm that the glasses carry both microphone and playback audio. Mute and unmute from the app and notification. End the call and verify the microphone indicator clears.
 4. During a new call, review and discard one photo. Start a second review and background the app before sending. Confirm no chat post for either. Explicitly send one harmless photo question and check the correct chat, the receipt and the spoken answer separately.
 5. Test one-shot voice review before enabling hands-free. Try a negative phrase and let a pending confirmation expire. Neither should take a photo. Confirm one deliberate request, then mute and verify that unmuting leaves hands-free off.
 6. Test **Quick capture**, **Keep camera connected** and **Prepare for the first photo** separately. Preparation should never take a still. Check that the preview closes on timeout, mute and hang-up. If testing the optional shutter, use one short press and verify one message. A hold, double press or pause must not send one.
