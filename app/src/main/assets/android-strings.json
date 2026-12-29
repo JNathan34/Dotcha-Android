@@ -1,0 +1,182 @@
+{
+  "Your Dot just got eyes.": {
+    "es": "Tu Dot ya puede ver.",
+    "ko": "Dot에게 눈이 생겼어요.",
+    "ja": "あなたのDotが景色を見られるように。",
+    "zh-Hans": "你的 Dot 现在能看见了。"
+  },
+  "Allow Nearby devices and microphone access for Dotcha in Android Settings.": {
+    "es": "Permite el acceso de Dotcha a los dispositivos cercanos y al micrófono en los ajustes de Android.",
+    "ko": "Android 설정에서 Dotcha에 근처 기기와 마이크 권한을 허용해 주세요.",
+    "ja": "Android の設定で Dotcha に付近のデバイスとマイクへのアクセスを許可してください。",
+    "zh-Hans": "请在 Android 设置中允许 Dotcha 访问附近的设备和麦克风。"
+  },
+  "Allow Nearby devices, microphone and notifications. Leave Dotcha in the background and use No limit for continuous standby.": {
+    "es": "Permite los dispositivos cercanos, el micrófono y las notificaciones. Deja Dotcha en segundo plano y elige Sin límite para la espera continua.",
+    "ko": "근처 기기, 마이크와 알림을 허용하세요. 연속 대기하려면 Dotcha를 백그라운드에 두고 시간 제한 없음을 선택하세요.",
+    "ja": "付近のデバイス、マイク、通知を許可します。連続待機には Dotcha をバックグラウンドに残し、時間制限なしを選んでください。",
+    "zh-Hans": "允许访问附近的设备和麦克风并开启通知。让 Dotcha 在后台运行，选择“不限时”以持续待机。"
+  },
+  "Choose a Dot to call": {
+    "es": "Elige a qué Dot llamar",
+    "ko": "통화할 Dot 선택",
+    "ja": "通話する Dot を選択",
+    "zh-Hans": "选择要通话的 Dot"
+  },
+  "Earpiece": {
+    "es": "Auricular",
+    "ko": "수화기",
+    "ja": "受話口",
+    "zh-Hans": "听筒"
+  },
+  "Speaker": {
+    "es": "Altavoz",
+    "ko": "스피커",
+    "ja": "スピーカー",
+    "zh-Hans": "扬声器"
+  },
+  "Language": {
+    "es": "Idioma",
+    "ko": "언어",
+    "ja": "言語",
+    "zh-Hans": "语言"
+  },
+  "Load your Dot": {
+    "es": "Carga tu Dot",
+    "ko": "내 Dot 불러오기",
+    "ja": "Dot を読み込む",
+    "zh-Hans": "加载你的 Dot"
+  },
+  "Long-press the Dotcha app icon for Call Dot or Auto-connect glasses. Only Call Dot dials.": {
+    "es": "Mantén pulsado el icono de Dotcha para elegir Llamar a Dot o Conectar gafas. Solo la primera opción inicia una llamada.",
+    "ko": "Dotcha 아이콘을 길게 눌러 Dot에 전화 또는 안경 자동 연결을 선택하세요. Dot에 전화만 통화를 시작합니다.",
+    "ja": "Dotcha のアイコンを長押しすると「Dot に電話」と「メガネを自動接続」が表示されます。発信するのは「Dot に電話」のみです。",
+    "zh-Hans": "长按 Dotcha 图标，选择“呼叫 Dot”或“自动连接眼镜”。只有“呼叫 Dot”会拨号。"
+  },
+  "Open Meta AI": {
+    "es": "Abrir Meta AI",
+    "ko": "Meta AI 열기",
+    "ja": "Meta AI を開く",
+    "zh-Hans": "打开 Meta AI"
+  },
+  "Phone call audio": {
+    "es": "Audio del teléfono",
+    "ko": "휴대전화 통화 오디오",
+    "ja": "スマートフォンの通話音声",
+    "zh-Hans": "手机通话音频"
+  },
+  "Remove Dotcha’s access in Meta AI? Your glasses will stay paired with your phone.": {
+    "es": "¿Quieres quitar el acceso de Dotcha en Meta AI? Las gafas seguirán vinculadas al teléfono.",
+    "ko": "Meta AI에서 Dotcha 등록을 해제할까요? 안경과 휴대전화의 페어링은 유지됩니다.",
+    "ja": "Meta AI での Dotcha の登録を解除しますか？スマートフォンとメガネのペア設定は維持されます。",
+    "zh-Hans": "要在 Meta AI 中取消 Dotcha 的访问权限吗？眼镜仍会与手机配对。"
+  },
+  "Resume standby when the same glasses and Bluetooth audio reconnect.": {
+    "es": "Reanuda la espera al reconectar las mismas gafas y la misma salida de audio Bluetooth.",
+    "ko": "같은 안경과 Bluetooth 오디오가 다시 연결되면 대기를 재개합니다.",
+    "ja": "同じメガネと Bluetooth 音声が再接続されたら待機を再開します。",
+    "zh-Hans": "重新连接同一副眼镜和蓝牙音频后恢复待机。"
+  },
+  "Select a Dot to open the call screen.": {
+    "es": "Elige un Dot para abrir la pantalla de llamada.",
+    "ko": "Dot을 선택해 통화 화면을 여세요.",
+    "ja": "Dot を選んで通話画面を開きます。",
+    "zh-Hans": "选择一个 Dot 打开通话界面。"
+  },
+  "Select this only if the audio output is your registered pair of glasses.": {
+    "es": "Elige esta opción solo si la salida de audio corresponde a tus gafas registradas.",
+    "ko": "이 오디오 출력이 등록한 안경일 때만 선택하세요.",
+    "ja": "音声の出力先が登録したメガネの場合のみ選択してください。",
+    "zh-Hans": "仅当音频输出设备为已注册的眼镜时才选择此项。"
+  },
+  "Unregister glasses": {
+    "es": "Desvincular gafas",
+    "ko": "안경 등록 해제",
+    "ja": "メガネの登録を解除",
+    "zh-Hans": "取消注册眼镜"
+  },
+  "Update Android System WebView to sign in securely.": {
+    "es": "Actualiza Android System WebView para iniciar sesión de forma segura.",
+    "ko": "안전한 로그인을 위해 Android 시스템 WebView를 업데이트하세요.",
+    "ja": "安全にログインするために Android システムの WebView を更新してください。",
+    "zh-Hans": "请更新 Android 系统 WebView 以安全登录。"
+  },
+  "Use this audio output for my glasses": {
+    "es": "Usar esta salida de audio para mis gafas",
+    "ko": "이 오디오 출력을 내 안경으로 지정",
+    "ja": "この音声出力をメガネに使用",
+    "zh-Hans": "将此音频输出设为我的眼镜"
+  },
+  "Couldn’t save. Check available storage.": {
+    "es": "No se pudo guardar. Comprueba el espacio disponible.",
+    "ko": "저장할 수 없어요. 저장 공간을 확인하세요.",
+    "ja": "保存できません。空き容量を確認してください。",
+    "zh-Hans": "无法保存。请检查剩余存储空间。"
+  },
+  "Save to Gallery": {
+    "es": "Guardar en Galería",
+    "ko": "갤러리에 저장",
+    "ja": "ギャラリーに保存",
+    "zh-Hans": "保存到图库"
+  },
+  "Only photos you save go to Gallery. The latest shot and up to 100 measurements stay in memory.": {
+    "es": "Solo se añaden a Galería las imágenes que guardes. La última foto y hasta 100 mediciones se conservan en memoria.",
+    "ko": "직접 저장한 사진만 갤러리에 추가됩니다. 마지막 사진과 측정값 최대 100개는 메모리에만 남습니다.",
+    "ja": "保存した写真だけがギャラリーに追加されます。最後の写真と最大 100 件の測定結果がメモリに残ります。",
+    "zh-Hans": "只有手动保存的照片才会添加到图库。最近一张照片和最多 100 条测量数据只会保留在内存中。"
+  },
+  "Call Dot": {
+    "es": "Llamar a Dot",
+    "ko": "Dot에 전화",
+    "ja": "Dot に電話",
+    "zh-Hans": "呼叫 Dot"
+  },
+  "Auto-connect glasses": {
+    "es": "Conectar gafas",
+    "ko": "안경 자동 연결",
+    "ja": "メガネを自動接続",
+    "zh-Hans": "自动连接眼镜"
+  },
+  "Dot calls and glasses remote": {
+    "es": "Llamadas a Dot y control con gafas",
+    "ko": "Dot 통화 및 안경 리모컨",
+    "ja": "Dot 通話とメガネのリモコン",
+    "zh-Hans": "Dot 通话和眼镜遥控"
+  },
+  "Check the glasses and Dot, then allow auto-start again.": {
+    "es": "Comprueba las gafas y tu Dot y vuelve a permitir el inicio automático.",
+    "ko": "안경과 Dot을 확인하고 자동 시작을 다시 허용하세요.",
+    "ja": "メガネと Dot を確認してから、自動開始を再度許可してください。",
+    "zh-Hans": "请检查眼镜和 Dot，然后再次允许自动启动。"
+  },
+  "Update WebView": {
+    "es": "Actualizar WebView",
+    "ko": "WebView 업데이트",
+    "ja": "WebView を更新",
+    "zh-Hans": "更新 WebView"
+  },
+  "Developer Mode": {
+    "es": "Modo de desarrollador",
+    "ko": "개발자 모드",
+    "ja": "開発者モード",
+    "zh-Hans": "开发者模式"
+  },
+  "In Meta AI, open Settings → App info, tap the app version five times if needed, then enable Developer Mode for your glasses.": {
+    "es": "En Meta AI, abre Ajustes → Información de la aplicación. Si es necesario, toca la versión cinco veces y activa el modo de desarrollador de las gafas.",
+    "ko": "Meta AI의 설정 → 앱 정보에서 필요한 경우 앱 버전을 다섯 번 누른 뒤 안경의 개발자 모드를 켜세요.",
+    "ja": "Meta AI の「設定」→「アプリ情報」を開き、必要に応じてバージョンを5回タップして、メガネの開発者モードをオンにします。",
+    "zh-Hans": "在 Meta AI 中打开“设置”→“应用信息”，如有需要请点按应用版本五次，然后为眼镜启用开发者模式。"
+  },
+  "Meta AI allows one Developer Mode app at a time. Approving Dotcha can replace another app’s glasses access.": {
+    "es": "Meta AI solo permite una aplicación en modo de desarrollador a la vez. Si autorizas Dotcha, otra aplicación podría perder el acceso a las gafas.",
+    "ko": "Meta AI에서는 한 번에 앱 하나만 개발자 모드를 사용할 수 있어요. Dotcha를 허용하면 다른 앱의 안경 접근 권한이 해제될 수 있어요.",
+    "ja": "Meta AI の開発者モードを使えるアプリは同時に1つだけです。Dotcha を許可すると、別のアプリがメガネにアクセスできなくなる場合があります。",
+    "zh-Hans": "Meta AI 同一时间只允许一个开发者模式应用。批准 Dotcha 后，其他应用可能会失去眼镜访问权限。"
+  },
+  "Couldn’t confirm sign-out. Reopen Dotcha and try Disconnect again.": {
+    "es": "No se pudo confirmar el cierre de sesión. Abre Dotcha y vuelve a pulsar Desvincular.",
+    "ko": "로그아웃을 확인할 수 없어요. Dotcha를 다시 열고 연결 해제를 다시 시도하세요.",
+    "ja": "サインアウトを確認できませんでした。Dotcha を開き直して、もう一度接続を解除してください。",
+    "zh-Hans": "无法确认是否已退出登录。请重新打开 Dotcha 并再次尝试断开连接。"
+  }
+}

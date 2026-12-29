@@ -1,0 +1,343 @@
+package uk.plexpoint.dotcha
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import java.text.DateFormat
+import java.util.Date
+
+@Composable
+fun TextAction(title: String, danger: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+    Box(Modifier.heightIn(min = 46.dp).clip(RoundedCornerShape(10.dp)).clickable(enabled, role = Role.Button, onClick = onClick)
+        .padding(vertical = 7.dp, horizontal = 4.dp), contentAlignment = Alignment.Center) {
+        Label(title, size = 15, color = if (!enabled) colors.muted else if (danger) colors.caution else colors.ink,
+            weight = FontWeight.Medium, center = true)
+    }
+}
+
+@Composable
+fun Section(title: String, help: String = "", content: @Composable ColumnScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
+        if (title.isNotEmpty()) Label(title, size = 15, color = colors.detail, weight = FontWeight.Medium, modifier = Modifier.padding(start = 14.dp).semantics { heading() })
+        Group {
+            Spacer(Modifier.height(6.dp))
+            content()
+            Spacer(Modifier.height(6.dp))
+        }
+        if (help.isNotBlank()) Note(help, Modifier.padding(horizontal = 13.dp))
+    }
+}
+
+@Composable
+fun ValueRow(label: String, value: String, strong: Boolean = false) {
+    if (largeText || value.length > 35) Column(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Label(label, size = 15, weight = if (strong) FontWeight.SemiBold else FontWeight.Normal)
+        Note(value, size = 15)
+    } else Row(Modifier.fillMaxWidth().heightIn(min = 43.dp).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Label(label, size = 15, weight = if (strong) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.weight(1f))
+        Box(Modifier.widthIn(max = 160.dp)) { Note(value, size = 15) }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun Panel(m: Dotcha, sheet: Sheet) {
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(onDismissRequest = { m.sheet = null }, sheetState = state, containerColor = colors.paper,
+        contentColor = colors.ink, dragHandle = null, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
+        val title = when (sheet) {
+            Sheet.Settings -> "Settings"
+            Sheet.Connection -> "Connection details"
+            Sheet.Stats -> "Speed and battery"
+            Sheet.Recovery -> "Remote recovery history"
+            Sheet.Guide -> "Auto-connect glasses"
+            Sheet.Tones -> "Tone guide"
+            Sheet.Calls -> "Recent calls"
+            Sheet.Output -> "Bluetooth call audio"
+        }
+        Column(Modifier.fillMaxWidth().fillMaxHeight(.94f).padding(horizontal = 18.dp).navigationBarsPadding()
+            .testTag("sheet" + sheet.name), horizontalAlignment = Alignment.CenterHorizontally) {
+            Spacer(Modifier.height(9.dp))
+            Box(Modifier.size(38.dp, 5.dp).background(colors.separator, RoundedCornerShape(10.dp)))
+            TopBar(tr(title), m::back) {
+                TextAction(tr("Done")) { m.sheet = null }
+            }
+            Spacer(Modifier.height(10.dp))
+            key(sheet) {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                    when (sheet) {
+                        Sheet.Settings -> SettingsPanel(m)
+                        Sheet.Connection -> ConnectionPanel(m)
+                        Sheet.Stats -> StatsPanel(m)
+                        Sheet.Recovery -> RecoveryPanel(m)
+                        Sheet.Guide -> GuidePanel(m)
+                        Sheet.Tones -> TonePanel(m)
+                        Sheet.Calls -> CallHistory(m)
+                        Sheet.Output -> OutputPanel(m)
+                    }
+                    Spacer(Modifier.height(20.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun DurationPicker(m: Dotcha) {
+    val options = listOf(10, 30, 60, 0)
+    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Label(tr("Standby time"), size = 16, weight = FontWeight.Medium)
+        Segment(options.map { if (it == 0) tr("No limit") else tr("%@ min", it) }, options.indexOf(m.options.minutes)) {
+            m.edit(m.options.copy(minutes = options[it]))
+        }
+        if (m.options.minutes == 0)
+            Note(tr("Standby has no timeout. During music playback, double-tapping may skip a track and standby may turn off. Next Track in Android media controls can also place a call."))
+    }
+}
+
+@Composable
+fun CaptureSettings(m: Dotcha) {
+    val o = m.options
+    ToggleLine(tr("Quick capture"), o.quick, Modifier.testTag("quick"), Symbol.Bolt,
+        subtitle = tr("Takes one photo per request. Turn off quick capture for small print.")) { m.edit(o.copy(quick = it)) }
+    if (o.quick) {
+        DividerLine()
+        ToggleLine(tr("Keep camera connected"), o.keep, Modifier.testTag("keep"), Symbol.Camera,
+            subtitle = tr("After each photo, the glasses stream a preview to your phone for 60 seconds, even when locked. Video is never saved or sent to Dot. This may use more battery.")) {
+            m.edit(o.copy(keep = it))
+        }
+        if (o.keep) {
+            DividerLine()
+            ToggleLine(tr("Prepare for the first photo"), o.prepare, Modifier.testTag("prepare"), Symbol.Clock,
+                subtitle = tr("When hands-free starts, the glasses camera opens even if your phone is locked. Once ready, it waits 60 seconds and takes a photo only on request.")) {
+                m.edit(o.copy(prepare = it))
+            }
+        }
+    }
+    DividerLine()
+    ToggleLine(tr("Send with glasses button"), o.button, Modifier.testTag("button"), Symbol.Glasses,
+        subtitle = tr("Experimental · During a hands-free call, a short press on the top button takes one photo and sends it to the current Dot for a description, even while locked.")) {
+        m.edit(o.copy(button = it))
+    }
+    DividerLine()
+    Label(tr("Photo upload"), size = 16, weight = FontWeight.Medium, modifier = Modifier.padding(vertical = 12.dp))
+    Segment(UploadSize.entries.map { tr(it.title) + " · " + it.edge + "px" }, o.size.ordinal, Modifier.testTag("uploadSize")) {
+        m.edit(o.copy(size = UploadSize.entries[it]))
+    }
+    Spacer(Modifier.height(8.dp))
+}
+
+@Composable
+private fun SettingsPanel(m: Dotcha) {
+    val o = m.options
+    Section(tr("Glasses remote"), tr("Changes apply next time. Switching the remote off keeps it off even after you put the glasses back on or restart the app. Allow hands-free auto-start separately.")) {
+        DurationPicker(m)
+        DividerLine()
+        ToggleLine(tr("Quieter standby tone"), o.quiet) { m.edit(o.copy(quiet = it)) }
+    }
+    Section(tr("Auto-connect glasses")) {
+        ToggleLine(tr("Auto-connect glasses"), o.autoConnect,
+            subtitle = tr("Resume standby when the same glasses and Bluetooth audio reconnect.")) { m.edit(o.copy(autoConnect = it)) }
+        DividerLine()
+        RowAction(tr("Connect glasses"), symbol = Symbol.Glasses) { m.sheet = Sheet.Guide }
+        DividerLine()
+        RowAction(tr("Remote recovery history"), symbol = Symbol.Clock) { m.sheet = Sheet.Recovery }
+        if (m.remote.grant != null) {
+            DividerLine()
+            TextAction(tr("Forget auto-start setting"), danger = true) { m.remote.forgetGrant() }
+        }
+    }
+    Section(tr("Hands-free"), tr("Only affects tones played by %@. Capture indicators and call volume are unchanged.", "Dotcha")) {
+        CaptureSettings(m)
+        DividerLine()
+        Label(tr("In-call tones"), size = 16, weight = FontWeight.Medium, modifier = Modifier.padding(vertical = 12.dp))
+        Segment(listOf("Low", "Normal", "High").map { tr(it) }, o.volume) { m.edit(o.copy(volume = it)) }
+        Spacer(Modifier.height(6.dp))
+        DividerLine()
+        ToggleLine(tr("Short hints"), o.hints) { m.edit(o.copy(hints = it)) }
+        DividerLine()
+        RowAction(tr("Tone guide"), symbol = Symbol.Wave) { m.sheet = Sheet.Tones }
+    }
+    Section("Dotcha", tr("%@ is an unofficial app that connects to ChatGPT.", "Dotcha")) {
+        RowAction(tr("Language"), symbol = Symbol.External, value = Language.locale.getDisplayLanguage(Language.locale)) { m.openAppLanguage() }
+        DividerLine()
+        RowAction(tr("Speed and battery"), symbol = Symbol.Bars) { m.sheet = Sheet.Stats }
+        if (m.dot != null || m.browser.needsLogin || m.storage.selection != null || m.storage.signInOpened) {
+            DividerLine()
+            TextAction(tr("Disconnect"), true, !m.call.busy && !m.loading) { m.dialog = Dialog.Disconnect }
+        }
+        DividerLine()
+        ValueRow("Dotcha", BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")")
+    }
+}
+
+@Composable
+private fun ConnectionPanel(m: Dotcha) {
+    val g = m.glasses
+    val linked = g.info
+    val canChange = !m.standalone && !m.call.busy && !m.cameraPending && !g.registering
+    Section(tr("Glasses")) {
+        ValueRow(tr("Registration"), when {
+            m.registered -> tr("Done")
+            g.registering -> tr("Registering")
+            else -> tr("Required")
+        })
+        DividerLine()
+        ValueRow(tr("Status"), m.glassesText)
+        if (m.registered && !m.simulated && BuildConfig.META_DEVELOPMENT) {
+            DividerLine()
+            ValueRow(tr("Developer Mode"), tr(if (g.developerMode) "Allowed" else "Off"))
+            if (!g.developerMode) Note(tr("In Meta AI, open Settings → App info, tap the app version five times if needed, then enable Developer Mode for your glasses."), Modifier.padding(bottom = 10.dp))
+        }
+        DividerLine()
+        ValueRow(tr("Camera access"), if (m.simulated) tr("Allowed in demo") else when (g.allowed) {
+            true -> tr("Allowed")
+            false -> tr("Denied")
+            null -> tr("Not checked")
+        })
+        DividerLine()
+        ValueRow(tr("Selected mode"), tr(m.cameraMode.title))
+        if (linked.updateRequired) Note(tr("Update the glasses firmware and Meta AI, then reconnect."))
+        if (!m.simulated) {
+            DividerLine()
+            RowAction(tr("Open Meta AI"), symbol = Symbol.External) { m.openMeta() }
+            if (!m.registered) {
+                DividerLine()
+                RowAction(tr("Register glasses in Meta AI"), symbol = Symbol.Glasses, enabled = canChange) {
+                    m.sheet = null
+                    m.requestRegistration()
+                }
+                Note(tr("Connect your glasses in Meta AI and enable developer mode."), Modifier.padding(bottom = 12.dp))
+            } else {
+                DividerLine()
+                TextAction(tr("Unregister glasses"), true, canChange) { m.dialog = Dialog.Unregister }
+            }
+        }
+    }
+    Section(tr("Current connection"), tr("Pairing alone cannot confirm the transfer route for each photo.")) {
+        ValueRow(tr("Default network"), m.network())
+        DividerLine()
+        ValueRow(tr("Photo transfer route"), tr("Unknown"))
+        DividerLine()
+        val route = remember(m.time / 2000L) { m.audio.mediaRoute() }
+        ValueRow(tr("Bluetooth call audio"), route?.name ?: tr("Not connected"))
+        if (!m.simulated && linked.available && route != null && canChange &&
+            m.audio.binding(linked, route, m.storage.knownPair) == null) {
+            Note(tr("Select this only if the audio output is your registered pair of glasses."))
+            TextAction(tr("Use this audio output for my glasses")) {
+                m.remote.forgetGrant()
+                m.storage.knownPair = Binding(linked.id, route.address.ifBlank { route.name.lowercase(java.util.Locale.ROOT) }).key
+                m.remote.reconcile()
+            }
+        }
+    }
+    if (BuildConfig.DEBUG) {
+        Section(tr("Simulator"), tr("Disconnect first. Switching clears the latest photo and measurements.")) {
+            ToggleLine(tr("Use simulated glasses"), m.simulated, Modifier.testTag("simulate"), enabled = canChange && m.dot == null) {
+                m.useSimulation(if (it) simulationForDebug() else null)
+                m.metrics.camera.clear()
+            }
+        }
+    }
+    Section(tr("Test captures"), tr("Only photos you save go to Gallery. The latest shot and up to 100 measurements stay in memory.")) {
+        val rows = m.metrics.camera
+        if (rows.isEmpty()) Note(tr("No photos yet."), Modifier.padding(vertical = 12.dp))
+        else {
+            val elapsed = rows.mapNotNull { it.duration }
+            ValueRow(tr("Successful / total"), elapsed.size.toString() + " / " + rows.size)
+            ValueRow(tr("Median / longest"), elapsedText(elapsed.median()) + " / " + elapsedText(elapsed.maxOrNull()))
+            rows.take(100).forEach {
+                DividerLine()
+                ValueRow(tr(it.mode.title) + " · " + it.network, elapsedText(it.duration) + " · " + it.size / 1024 + " KB")
+            }
+            TextAction(tr("Clear measurements"), true) { m.metrics.camera.clear() }
+        }
+    }
+}
+
+@Composable
+private fun GuidePanel(m: Dotcha) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Avatar(112.dp)
+        Label(tr("Auto-connect glasses"), size = 22, weight = FontWeight.Bold, center = true)
+        Note(tr("Resume standby when the same glasses and Bluetooth audio reconnect."), center = true, size = 15)
+    }
+    Section("Meta AI") {
+        Note(tr("Connect your glasses in Meta AI and enable developer mode."), Modifier.padding(top = 12.dp), size = 15)
+        RowAction(tr("Open Meta AI"), symbol = Symbol.External) { m.openMeta() }
+    }
+    Section("Dotcha") {
+        Note(tr("Allow Nearby devices, microphone and notifications. Leave Dotcha in the background and use No limit for continuous standby."),
+            Modifier.padding(top = 12.dp), size = 15)
+        RowAction(tr("Open Settings"), symbol = Symbol.External) { m.openSettings() }
+    }
+    Section(tr("Shortcut")) {
+        Note(tr("Long-press the Dotcha app icon for Call Dot or Auto-connect glasses. Only Call Dot dials."),
+            Modifier.padding(top = 12.dp), size = 15)
+        RowAction(tr("Remote recovery history"), symbol = Symbol.Clock) { m.sheet = Sheet.Recovery }
+    }
+}
+
+@Composable
+private fun RecoveryPanel(m: Dotcha) {
+    Section(tr("Auto-connect glasses")) {
+        val row = m.remote.shortcut
+        if (row != null) ValueRow(stamp(row.time), tr(row.outcome))
+        else Note(tr("No shortcut runs yet"), Modifier.padding(vertical = 10.dp))
+    }
+    Section(tr("Last 20 events")) {
+        if (m.remote.events.isEmpty()) Note(tr("No recovery events yet."), Modifier.padding(vertical = 10.dp))
+        m.remote.events.forEachIndexed { i, item ->
+            if (i > 0) DividerLine()
+            ValueRow(stamp(item.time) + "\n" + tr(item.source), tr(item.outcome))
+        }
+        if (m.remote.events.isNotEmpty() || m.remote.shortcut != null)
+            TextAction(tr("Clear history"), true) { m.remote.clearHistory() }
+    }
+}
+
+@Composable
+private fun TonePanel(m: Dotcha) {
+    Section(tr("Tone guide"), tr("Only affects tones played by %@. Capture indicators and call volume are unchanged.", "Dotcha")) {
+        Cue.entries.forEachIndexed { i, cue ->
+            if (i > 0) DividerLine()
+            Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { m.audio.cue(cue, m.options, preview = true) }
+                .padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Label(tr(cue.title), size = 16, weight = FontWeight.Medium)
+                    Note(tr(cue.pattern))
+                }
+                Glyph(Symbol.Play, size = 20.dp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun OutputPanel(m: Dotcha) {
+    Section(tr("Bluetooth call audio")) {
+        m.audio.devices.forEachIndexed { i, route ->
+            if (i > 0) DividerLine()
+            RowAction(route.name, symbol = when {
+                route.id == m.audio.route?.id -> Symbol.Check
+                route.bluetooth -> Symbol.Bluetooth
+                else -> Symbol.Speaker
+            }) { m.sheet = null; m.call.selectRoute(route) }
+        }
+    }
+}
+
+fun stamp(time: Long) = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, Language.locale).format(Date(time))

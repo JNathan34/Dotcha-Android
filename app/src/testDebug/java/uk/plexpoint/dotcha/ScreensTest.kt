@@ -1,0 +1,432 @@
+package uk.plexpoint.dotcha
+
+import android.graphics.Bitmap
+import android.os.Looper
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.annotation.LooperMode
+import java.io.File
+import java.time.Duration
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "en-rGB-w412dp-h892dp-420dpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@LooperMode(LooperMode.Mode.PAUSED)
+class ScreensTest {
+    @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+    private val model get() = ui.activity.model
+    private fun tap(tag: String) = ui.onNodeWithTag(tag).assertIsDisplayed().performClick()
+    private fun simulate() {
+        ui.runOnIdle { model.useSimulation(simulationForDebug()) }
+        ui.waitForIdle()
+    }
+    private fun signedIn() {
+        simulate()
+        tap("dotVoice")
+        tap("loadDot")
+        tap("dot0")
+        ui.onNodeWithText("Call Luna").assertIsDisplayed()
+    }
+    private fun advance(ms: Long) {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+        ui.waitForIdle()
+    }
+    private fun capture(name: String) {
+        ui.waitForIdle()
+        val bitmap = ui.onRoot().captureToImage().asAndroidBitmap()
+        val output = File("build/screens/$name.png")
+        output.parentFile?.mkdirs()
+        output.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+        assertTrue(bitmap.width > 300 && bitmap.height > 500)
+    }
+
+    @Test fun hangupDuringAQuestionPreservesBothWarnings() {
+        val base = simulationForDebug()
+        val scenario = object : Simulation by base {
+            override val photos = object : Photos by base.photos {
+                override suspend fun send(dot: Dot, operation: String, photo: Uploaded, prompt: String, expires: Long?): Receipt {
+                    kotlinx.coroutines.awaitCancellation()
+                }
+            }
+            override val signal = object : Signaling by base.signal {
+                override suspend fun stop(dot: Dot, id: String) { throw StopConflict() }
+            }
+        }
+        ui.runOnIdle { model.useSimulation(scenario) }
+        tap("dotVoice")
+        tap("loadDot")
+        tap("dot0")
+        tap("dotVoice")
+        tap("takePhoto")
+        tap("sendPhoto")
+        ui.waitUntil(10000) { model.vision.phase == PhotoPhase.Post }
+        tap("hangup")
+        ui.runOnIdle {
+            assertTrue(model.notice.orEmpty().contains("Receipt unknown"))
+            assertTrue(model.notice.orEmpty().contains("Hangup unconfirmed"))
+            assertFalse(model.call.busy)
+            assertNull(model.vision.photo)
+            assertTrue(model.vision.question.isEmpty())
+        }
+    }
+
+    @Test fun acceptOneReceiptWithoutSuggestingThePhotoShouldBeRetried() {
+        signedIn()
+        tap("dotVoice")
+        tap("takePhoto")
+        ui.onNodeWithTag("question").performTextReplacement(" ")
+        ui.onNodeWithTag("sendPhoto").assertIsNotEnabled()
+        ui.onNodeWithTag("question").performTextReplacement("Q".repeat(2001))
+        ui.onNodeWithTag("sendPhoto").assertIsNotEnabled()
+        ui.onNodeWithTag("question").performTextReplacement("What can you see?")
+        ui.onNodeWithTag("sendPhoto").performClick()
+        ui.waitUntil(timeoutMillis = 10000) { model.vision.phase == PhotoPhase.Waiting }
+        tap("hangup")
+        assertFalse(model.notice.orEmpty().contains("Receipt unknown"))
+        assertNull(model.vision.receipt)
+        assertTrue(model.metrics.calls.first().clean)
+    }
+
+    @Test fun aNetworkInterruptionDiscardsReviewAndRespectsMute() {
+        val base = simulationForDebug()
+        var network = true
+        var muted = false
+        var connections = 0
+        val peer = object : VoiceMedia by base.media() {
+            override val connected get() = network
+            override fun mute(value: Boolean) { muted = value }
+        }
+        val scenario = object : Simulation by base {
+            override fun media(): VoiceMedia { connections++; return peer }
+        }
+        ui.runOnIdle { model.useSimulation(scenario) }
+        tap("dotVoice")
+        tap("loadDot")
+        tap("dot1")
+        tap("dotVoice")
+        tap("takePhoto")
+        network = false
+        advance(400)
+        assertEquals(CallPhase.Recovering, model.call.phase)
+        assertTrue(muted)
+        assertNull(model.vision.photo)
+        assertTrue(model.vision.question.isBlank())
+        tap("mute")
+        assertTrue(model.call.muted)
+        ui.onNodeWithTag("mute").assertIsNotEnabled()
+        network = true
+        advance(400)
+        assertTrue(model.call.live)
+        assertTrue(muted && model.call.muted)
+        assertEquals(1, model.metrics.current?.recoveries)
+        assertEquals(1, connections)
+        tap("mute")
+        assertFalse(model.call.muted)
+        tap("hangup")
+    }
+
+    @Test fun highResolutionHasNoPreviewAndCanBeStopped() {
+        simulate()
+        tap("captureMode")
+        ui.onNodeWithText("High resolution").performClick()
+        tap("start")
+        assertEquals(CaptureMode.Full, model.cameraMode)
+        ui.onNodeWithText("Get one photo from the glasses without a preview.").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Glasses preview").assertDoesNotExist()
+        capture("16-high-resolution")
+        tap("shutter")
+        assertTrue(model.latest?.simulated == true && !model.saved)
+        ui.onNodeWithContentDescription("Close").performClick()
+        tap("stopCamera")
+        assertFalse(model.cameraReady)
+    }
+
+    @Test fun callDiagnosticsAndBatteryScreensDoNotPreventHangup() {
+        signedIn()
+        tap("dotVoice")
+        ui.onNodeWithText("Call diagnostics").performClick()
+        advance(250)
+        ui.onNodeWithText("Voice command diagnostics").performScrollTo().assertIsDisplayed()
+        capture("17-call-details")
+        ui.onNodeWithTag("speed").performScrollTo().performClick()
+        ui.onNodeWithTag("sheetStats").assertIsDisplayed()
+        capture("18-speed-battery")
+        ui.onNodeWithText("Done").performClick()
+        tap("hangup")
+        ui.onNodeWithText("Recent calls").performScrollTo().performClick()
+        ui.onNodeWithTag("sheetCalls").assertIsDisplayed()
+        capture("19-history")
+        ui.onNodeWithText("Done").performClick()
+        assertFalse(model.call.busy)
+    }
+
+    @Test fun reselectAndDisconnectCannotStartAnotherCall() {
+        signedIn()
+        tap("homeRemote")
+        assertFalse(model.remote.armed)
+        tap("callOptions")
+        tap("accountMenu")
+        ui.onNodeWithText("My Dots").performClick()
+        tap("dot1")
+        ui.onNodeWithText("Call Sky").assertIsDisplayed()
+        assertFalse(model.options.remote)
+        tap("callOptions")
+        tap("accountMenu")
+        ui.onNodeWithText("Disconnect").performClick()
+        ui.onAllNodesWithText("Disconnect").onLast().performClick()
+        ui.onNodeWithText("Sign in to ChatGPT").assertIsDisplayed()
+        assertNull(model.dot)
+        assertFalse(model.call.busy)
+    }
+
+    @Test @Config(qualifiers = "ko-rKR-w360dp-h780dp-420dpi")
+    fun koreanHome() {
+        simulate()
+        tap("dotVoice")
+        tap("loadDot")
+        tap("dot0")
+        ui.onNodeWithTag("homeRemote").assertIsDisplayed()
+        capture("20-korean")
+        assertEquals("ko-KR", Language.tag)
+    }
+
+    @Test @Config(qualifiers = "ja-rJP-w384dp-h832dp-night-450dpi")
+    fun japaneseOptions() {
+        simulate()
+        tap("dotVoice")
+        tap("loadDot")
+        tap("dot0")
+        tap("callOptions")
+        capture("21-japanese")
+        ui.onNodeWithTag("dial").assertIsDisplayed()
+        assertEquals("ja-JP", Language.tag)
+    }
+
+    @Test @Config(qualifiers = "zh-rCN-w384dp-h832dp-450dpi")
+    fun chineseCall() {
+        simulate()
+        tap("dotVoice")
+        tap("loadDot")
+        tap("dot0")
+        tap("dotVoice")
+        capture("22-chinese")
+        tap("hangup")
+        assertEquals("zh-CN", Language.tag)
+    }
+
+    @Test @Config(qualifiers = "en-rGB-w320dp-h640dp-320dpi")
+    fun narrowMode() {
+        simulate()
+        ui.onNodeWithTag("start").performScrollTo().assertIsDisplayed()
+        tap("dotVoice")
+        tap("loadDot")
+        tap("dot0")
+        capture("23-narrow")
+        tap("dotVoice")
+        ui.onNodeWithTag("takePhoto").performScrollTo().performClick()
+        ui.onNodeWithTag("question").performScrollTo().performTextReplacement("Testing 320dp")
+        ui.onNodeWithTag("sendPhoto").performScrollTo().assertIsDisplayed()
+        capture("24-narrow-edit")
+        tap("hangup")
+    }
+
+    @Test @Config(qualifiers = "en-rGB-w832dp-h384dp-land-420dpi")
+    fun landscapeControlsStayReachable() {
+        simulate()
+        tap("dotVoice")
+        tap("loadDot")
+        ui.onNodeWithTag("dot0").performScrollTo().performClick()
+        ui.onNodeWithTag("start").performScrollTo().assertIsDisplayed()
+        capture("25-landscape")
+        tap("dotVoice")
+        ui.onNodeWithTag("takePhoto").performScrollTo().performClick()
+        ui.onNodeWithTag("sendPhoto").performScrollTo().assertIsDisplayed()
+        tap("hangup")
+    }
+
+    @Test fun registrationExplainsDeveloperModeBeforeLeavingDotcha() {
+        tap("start")
+        ui.onNodeWithText("Open Meta AI").assertIsDisplayed()
+        ui.onNodeWithText("one Developer Mode app", substring = true).assertIsDisplayed()
+        ui.onNodeWithText("Cancel").performClick()
+        ui.onNodeWithTag("home").assertIsDisplayed()
+        assertFalse(model.cameraPending || model.glasses.registering || model.call.busy)
+        assertNull(model.latest)
+    }
+
+    @Test fun anOldNotificationCannotMuteOrHangUpTheNextCall() {
+        signedIn()
+        tap("dotVoice")
+        val old = model.call.callToken
+        tap("hangup")
+        tap("dial")
+        assertNotEquals(old, model.call.callToken)
+        val controller = org.robolectric.Robolectric.buildService(CallService::class.java)
+        try {
+            ui.runOnIdle {
+                val service = controller.create().get()
+                fun event(action: String, token: String) {
+                    val intent = android.content.Intent(action).apply { identifier = token }
+                    service.onStartCommand(intent, 0, 1)
+                }
+                event("mute", old)
+                event("end", old)
+                assertTrue(model.call.live)
+                assertFalse(model.call.muted)
+                event("mute", model.call.callToken)
+                assertTrue(model.call.muted)
+                event("end", model.call.callToken)
+            }
+        } finally { controller.destroy() }
+        ui.waitForIdle()
+        assertFalse(model.call.busy)
+        assertEquals(2, model.metrics.calls.size)
+    }
+
+    @Test fun relaunchFromPublicUriDoesNotTriggerDialOrRemoteAction() {
+        signedIn()
+        val original = model.dot
+        val intent = android.content.Intent(android.content.Intent.ACTION_VIEW,
+            android.net.Uri.parse("dotglasses://call")).apply { putExtra("action", "call") }
+        ui.runOnIdle {
+            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+                .callActivityOnNewIntent(ui.activity, intent.setClass(ui.activity, MainActivity::class.java))
+            model.resumed()
+        }
+        advance(1000)
+        assertEquals(original, model.dot)
+        assertFalse(model.call.busy)
+        assertTrue(model.metrics.calls.isEmpty())
+    }
+
+    @Test fun cancelledSignInCanStillBeClearedWithoutSelectingADot() {
+        ui.runOnIdle {
+            // A previous launch opened sign-in, but no Dot was selected.
+            model.storage.signInOpened = true
+            assertNull(model.storage.selection)
+            assertNull(model.dot)
+        }
+        tap("preferences")
+        ui.onNodeWithText("Disconnect").performScrollTo().performClick()
+        ui.onNodeWithText("Cancel").performClick()
+        assertTrue(model.storage.signInOpened)
+        ui.onNodeWithText("Done").performClick()
+        assertFalse(model.call.busy)
+    }
+
+    @Test fun firstInstall() {
+        ui.onNodeWithText("Register glasses in Meta AI").assertIsDisplayed()
+        ui.onNodeWithText("Sign in to ChatGPT").assertIsDisplayed()
+        ui.onNodeWithText("Call my Dot").assertIsDisplayed()
+        assertFalse(model.call.busy)
+        assertNull(model.latest)
+        capture("01-first-install")
+    }
+
+    @Test fun signInSelectOptionsAndCall() {
+        simulate()
+        capture("02-sign-in")
+        tap("dotVoice")
+        tap("loadDot")
+        capture("03-choose-dot")
+        tap("dot0")
+        capture("04-home")
+        assertFalse(model.call.busy)
+        tap("callOptions")
+        capture("05-ready")
+        assertFalse(model.call.busy)
+        tap("dial")
+        tap("mute")
+        assertTrue(model.call.muted)
+        capture("06-call")
+        tap("takePhoto")
+        capture("07-review")
+        ui.onNodeWithTag("question").performTextReplacement("What colour is the first stripe?")
+        ui.onNodeWithTag("question").performImeAction()
+        tap("sendPhoto")
+        ui.waitUntil(timeoutMillis = 10000) { model.vision.phase != PhotoPhase.Prepare }
+        assertEquals(PhotoPhase.Waiting, model.vision.phase)
+        advance(1300)
+        ui.onNodeWithText("Message accepted · Photo verified").assertIsDisplayed()
+        capture("08-receipt")
+        tap("hangup")
+        ui.onNodeWithTag("options").assertIsDisplayed()
+        assertEquals(1, model.metrics.calls.size)
+        assertFalse(model.call.busy)
+    }
+
+    @Test fun standaloneCameraDoesNotRequireAccount() {
+        simulate()
+        tap("start")
+        capture("09-camera")
+        tap("shutter")
+        capture("10-save")
+        assertNotNull(model.latest)
+        assertNull(model.dot)
+        assertFalse(model.saved)
+        ui.onNodeWithContentDescription("Close").performClick()
+        tap("stopCamera")
+        ui.onNodeWithTag("home").assertIsDisplayed()
+    }
+
+    @Test fun discardAndBackgroundClearReview() {
+        signedIn()
+        tap("dotVoice")
+        tap("takePhoto")
+        tap("discard")
+        ui.runOnIdle {
+            assertEquals(PhotoPhase.Idle, model.vision.phase)
+            assertNull(model.vision.photo)
+        }
+        tap("takePhoto")
+        ui.runOnIdle { model.background() }
+        ui.runOnIdle {
+            assertNull(model.vision.photo)
+            assertTrue(model.vision.question.isBlank())
+            assertNull(model.vision.receipt)
+            assertTrue(model.call.live)
+            model.foreground(ui.activity)
+        }
+        tap("hangup")
+    }
+
+    @Test fun settingsAndDiagnostics() {
+        tap("preferences")
+        ui.onNodeWithTag("sheetSettings").assertIsDisplayed()
+        capture("11-settings")
+        ui.onNodeWithTag("quick").performScrollTo().performClick()
+        ui.onNodeWithTag("keep").performScrollTo().performClick()
+        ui.onNodeWithTag("prepare").performScrollTo().performClick()
+        assertTrue(model.options.prepare)
+        ui.onNodeWithTag("quick").performScrollTo().performClick()
+        assertFalse(model.options.keep)
+        assertFalse(model.options.prepare)
+        ui.onNodeWithText("Done").performClick()
+        tap("diagnostics")
+        capture("12-connection")
+        ui.onNodeWithTag("sheetConnection").assertIsDisplayed()
+    }
+
+    @Test @Config(qualifiers = "en-rGB-w384dp-h832dp-night-450dpi")
+    fun darkMode() {
+        signedIn()
+        capture("13-dark")
+    }
+
+    @Test @Config(qualifiers = "es-w360dp-h780dp-420dpi")
+    fun spanishHome() {
+        simulate()
+        capture("14-spanish")
+        ui.onNodeWithTag("dotVoice").assertIsDisplayed()
+        assertEquals("es-ES", Language.tag)
+    }
+}

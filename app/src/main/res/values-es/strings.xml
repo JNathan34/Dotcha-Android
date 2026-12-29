@@ -1,0 +1,5 @@
+<resources>
+    <string name="call_shortcut">Llamar a Dot</string>
+    <string name="remote_shortcut">Conectar gafas</string>
+    <string name="channel">Llamadas a Dot y control con gafas</string>
+</resources>

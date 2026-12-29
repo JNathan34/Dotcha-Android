@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name" translatable="false">Dotcha</string>
+    <string name="call_shortcut">Call Dot</string>
+    <string name="remote_shortcut">Auto-connect glasses</string>
+    <string name="channel">Dot calls and glasses remote</string>
+    <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">@bool/light_system</item>
+        <item name="android:windowBackground">@color/background</item>
+        <item name="android:windowSplashScreenBackground">@color/background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/dot_avatar</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+    <color name="icon_background">#0c0d12</color>
+    <color name="background">#ffffff</color>
+    <bool name="light_system">true</bool>
+</resources>

@@ -1,0 +1,5 @@
+<resources>
+    <string name="call_shortcut">呼叫 Dot</string>
+    <string name="remote_shortcut">自动连接眼镜</string>
+    <string name="channel">Dot 通话和眼镜遥控</string>
+</resources>

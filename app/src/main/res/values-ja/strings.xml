@@ -1,0 +1,5 @@
+<resources>
+    <string name="call_shortcut">Dot に電話</string>
+    <string name="remote_shortcut">メガネを自動接続</string>
+    <string name="channel">Dot 通話とメガネのリモコン</string>
+</resources>
