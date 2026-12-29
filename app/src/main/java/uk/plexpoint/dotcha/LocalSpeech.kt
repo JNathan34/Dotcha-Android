@@ -140,8 +140,9 @@ class LocalSpeech(private val app: Context, private val scope: CoroutineScope) {
                         val words = result.optJSONArray("result")
                         if (text.isNotBlank()) {
                             if (words == null || words.length() == 0 || nowMs() - frame.at >= 1500) return@withContext ""
+                            val minimum = if (words.length() == 1) .90 else .70
                             for (index in 0 until words.length()) {
-                                if (words.getJSONObject(index).optDouble("conf", 0.0) < .70) return@withContext ""
+                                if (words.getJSONObject(index).optDouble("conf", 0.0) < minimum) return@withContext ""
                             }
                             return@withContext text
                         }

@@ -110,15 +110,22 @@ fun webFailure(kind: String, code: Int): Failure = when {
     else -> Failure("Unsupported ChatGPT response format.", kind)
 }
 
-enum class Page { Home, Login, Choose, Options, Camera, SavedPhoto, Call }
-enum class Sheet { Settings, Connection, Stats, Recovery, Guide, Calls, Tones, Output, Updates }
+enum class Page { Home, Login, Choose, Options, Camera, SavedPhoto, Gallery, Call }
+enum class Sheet { Settings, Connection, Stats, Recovery, Guide, Calls, Tones, Output, Updates, Picture }
 enum class Dialog { Disconnect, HandsFree, AutoHandsFree, Voice, Unregister, ClearHistory, ClearCalls, Register, Permission }
 enum class CallPhase(val title: String) {
     Idle("Ready to call"), Cleanup("Closing previous call"), Audio("Preparing audio"),
     Create("Connecting to Dot"), Attach("Waiting for Dot"), Negotiating("Connecting audio"),
     Live("In call"), Recovering("Reconnecting"), Ending("Ending call")
 }
-enum class CaptureMode(val title: String) { Preview("Preview"), Full("High resolution") }
+enum class CaptureMode(val title: String) { Preview("Preview"), Full("Photo only") }
+enum class VideoSize(val width: Int, val height: Int, val bitrate: Int) {
+    Low(360, 640, 2_000_000), Medium(504, 896, 4_000_000), High(720, 1280, 8_000_000);
+    val label get() = "${width} × ${height}"
+}
+enum class StillSize(val title: String) {
+    Snapshot("Quick shot"), Medium("Medium"), Large("Large"), Full("Full resolution")
+}
 enum class CameraPhase(val title: String) {
     Idle("Camera on standby"), Permission("Checking camera access"), Starting("Connecting camera"),
     Frames("Waiting for first frame"), Ready("Ready to shoot"), Capture("Receiving photo"),
@@ -148,11 +155,15 @@ data class Options(
     val quick: Boolean = false, val keep: Boolean = false, val prepare: Boolean = false,
     val button: Boolean = false, val size: UploadSize = UploadSize.Standard,
     val volume: Int = 1, val quiet: Boolean = false, val hints: Boolean = false,
-    val mode: CaptureMode = CaptureMode.Preview, val autoConnect: Boolean = true
+    val mode: CaptureMode = CaptureMode.Preview, val autoConnect: Boolean = true,
+    val videoSize: VideoSize = VideoSize.High, val frameRate: Int = 24,
+    val still: StillSize = StillSize.Full, val sound: Boolean = true
 ) {
     fun normalized() = copy(
         minutes = if (minutes in listOf(10, 30, 60)) minutes else 0, volume = volume.coerceIn(0, 2),
-        keep = quick && keep, prepare = quick && keep && prepare
+        keep = quick && keep, prepare = quick && keep && prepare,
+        frameRate = if (frameRate in listOf(15, 24, 30)) frameRate else 24,
+        still = if (mode == CaptureMode.Full && still == StillSize.Snapshot) StillSize.Full else still
     )
     val gain: Float get() = listOf(.18f, .35f, .65f)[volume]
 }

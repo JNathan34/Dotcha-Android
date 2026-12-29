@@ -42,7 +42,7 @@ class VoicePeer(
 ) : VoiceMedia {
     companion object {
         private var initialized = false
-        @Synchronized private fun initialize(context: Context) {
+        @Synchronized internal fun initialize(context: Context) {
             if (initialized) return
             PeerConnectionFactory.initialize(
                 PeerConnectionFactory.InitializationOptions.builder(context).setEnableInternalTracer(false).createInitializationOptions()

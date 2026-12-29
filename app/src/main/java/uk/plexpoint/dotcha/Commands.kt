@@ -11,6 +11,7 @@ data class Phrases(val capture: String, val ask: String, val confirm: String, va
 class Commands(languageTag: String) {
     private val locale = Locale.forLanguageTag(languageTag)
     private val language = locale.language
+    val english get() = language == "en"
     val phrases = when (language) {
         "ko" -> Phrases("안경으로 확인해 줘", "이거 뭐야", "찍어 줘", "핸즈프리 꺼 줘")
         "ja" -> Phrases("メガネで確認して", "これは何", "写真を撮って", "ハンズフリーをオフにして")
@@ -33,12 +34,25 @@ class Commands(languageTag: String) {
         val said = normalize(text)
         return when {
             said == normalize(phrases.stop) || language == "en" && said == "turn off hands free" -> Command.Stop
-            said == normalize(phrases.confirm) -> Command.Confirm
-            said == normalize(phrases.capture) -> Command.Capture
+            said == normalize(phrases.confirm) || english && said == "take a picture" -> Command.Confirm
+            said == normalize(phrases.capture) || isShortcut(said) -> Command.Capture
+            english && said in visualQuestions -> Command.Ask
             said == normalize(phrases.ask) || language == "en" && said == "what's this" ||
                 language == "es" && said == "que es esto" || language == "ja" && said == "これはなに" -> Command.Ask
             else -> Command.Ignore
         }
+    }
+
+    fun isShortcut(raw: String) = english && normalize(raw) in shortRequests
+
+    private companion object {
+        val shortRequests = setOf("capture", "capture a photo")
+        // These ask for confirmation. Never search a sentence for a trigger word.
+        val visualQuestions = setOf(
+            "what am i looking at", "what am i looking at right now",
+            "tell me what i'm looking at", "can you see what i'm looking at",
+            "what's in front of me", "what is in front of me", "what can you see"
+        )
     }
 }
 
@@ -64,6 +78,8 @@ class CommandGate(private val commands: Commands) {
         val kind = commands.classify(text, name, handsFree)
         return when {
             kind == Command.Stop -> Decision.Stop
+            kind == Command.Capture && previous != null && commands.isShortcut(text) ->
+                if (canConfirm) Decision.Capture(previous) else Decision.Canceled
             kind == Command.Capture -> Decision.Capture(text.trim())
             kind == Command.Confirm && canConfirm && previous != null -> Decision.Capture(previous)
             previous != null -> Decision.Canceled

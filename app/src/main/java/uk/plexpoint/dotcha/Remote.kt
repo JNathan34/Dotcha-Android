@@ -180,7 +180,7 @@ class Remote(private val model: Dotcha) {
                 if (state == next && !model.visible && options.remote && options.autoConnect &&
                     model.glasses.info.available && !model.audio.otherAudio &&
                     (next == RemoteState.Microphone || currentPair() == null)) {
-                    model.reminders.show(ended = false)
+                    model.reminders.show()
                 }
             }
         }
@@ -205,11 +205,10 @@ class Remote(private val model: Dotcha) {
     fun reconcile() {
         if (model.call.busy) return
         val requested = model.dot != null && options.remote && !model.browser.needsLogin && !model.restoring
-        if (!requested || model.standalone || model.page == Page.Login || model.page == Page.Choose) {
-            if (state != RemoteState.Off) deactivate(false)
+        if (!requested || model.page == Page.Login || model.page == Page.Choose) {
+            if (state != RemoteState.Off || model.serviceRequested) deactivate(false)
             return
         }
-        if (model.simulated) { transition(RemoteState.Ready); return }
         if (RemotePolicy.expired(until, System.currentTimeMillis()) || RemotePolicy.expired(elapsedDeadline, nowMs())) {
             deactivate(true)
             event("Remote", "Remote standby expired.")
@@ -217,6 +216,17 @@ class Remote(private val model: Dotcha) {
             return
         }
         if (options.minutes > 0 && until == 0L) startTimer()
+        // A foreground camera visit should release media controls, not the already
+        // running service. Android cannot start that service again from onStop.
+        if (model.standalone || model.cameraPending || model.clips.busy) {
+            candidate = null
+            target = null
+            if (model.serviceRequested && (!model.audio.permitted || !model.glasses.hasBluetooth ||
+                    !model.glasses.registered)) model.stopService()
+            transition(RemoteState.Camera)
+            return
+        }
+        if (model.simulated) { transition(RemoteState.Ready); return }
         val pair = currentPair()
         val linked = model.glasses.registered && model.glasses.info.available
         val readyForBackground = model.audio.permitted && model.glasses.registered && model.glasses.hasBluetooth
@@ -277,14 +287,19 @@ class Remote(private val model: Dotcha) {
             RemoteEffect.Call -> model.dial(Trigger.Remote, target ?: return)
             RemoteEffect.End -> model.call.end()
             RemoteEffect.ChangeMode -> {
-                model.edit(options.copy(continuous = !options.continuous))
-                publish()
+                setContinuous(!options.continuous)
                 model.audio.cue(Cue.Remote, options)
-                model.refreshNotification()
             }
             RemoteEffect.Disarm -> switch(false)
             RemoteEffect.Ignore -> Unit
         }
+    }
+
+    fun setContinuous(value: Boolean) {
+        if (!options.remote || model.call.busy || options.continuous == value) return
+        model.edit(options.copy(continuous = value))
+        publish()
+        model.refreshNotification()
     }
 
     private fun startSession() {

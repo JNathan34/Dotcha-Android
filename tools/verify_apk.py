@@ -60,6 +60,12 @@ def verify():
                  "RECEIVE_BOOT_COMPLETED", "REQUEST_INSTALL_PACKAGES", "UPDATE_PACKAGES_WITHOUT_USER_ACTION"}
     require(permissions == permitted, "Unexpected Android permission list " + repr(permissions ^ permitted))
     manifest = run("aapt2", "dump", "xmltree", "--file", "AndroidManifest.xml")
+    service = next((s.split("E: ", 1)[0] for s in manifest.split("E: service")[1:]
+                    if '"uk.plexpoint.dotcha.CallService"' in s.split("E: ", 1)[0]), "")
+    require(re.search(r"android:stopWithTask\([^)]*\)=false", service),
+            "Glasses standby must survive removal from Recents")
+    require(re.search(r"android:foregroundServiceType\([^)]*\)=0x0*90\b", service),
+            "Missing connected-device or microphone foreground service type")
     for component in ("uk.plexpoint.dotcha.ReleaseJob", "uk.plexpoint.dotcha.UpdateResult",
                       "uk.plexpoint.dotcha.UpdateReplaced", "android.permission.BIND_JOB_SERVICE",
                       "android.intent.action.MY_PACKAGE_REPLACED"):
@@ -90,11 +96,15 @@ def verify():
                         "Unexpected speech model")
         release_client = False
         account_link = False
+        missing_features = {b"ClipRecorder", b"AndroidClip", b"GalleryMedia", b"PictureFile", b"CameraScreensKt"}
         for name in members:
             require(not name.endswith((".p12", ".jks", ".keystore", ".pass", ".mp4", ".wav.orig")),
                     "Unexpected private file or test fixture " + name)
             if name.endswith(".dex"):
                 dex = archive.read(name)
+                missing_features = {feature for feature in missing_features
+                                    if b"Luk/plexpoint/dotcha/" + feature + b";" not in dex}
+                require(b"Glasses remote standby ended" not in dex, "Obsolete Recents reminder in DEX")
                 release_client |= b"https://api.github.com/repos/JNathan34/Dotcha-Android/releases" in dex
                 account_link |= b"https://chatgpt.com/auth/login_with?callback_path=%2F\0" in dex
                 require(b"https://chatgpt.com/auth/login\0" not in dex, "Obsolete dialog sign-in URL in DEX")
@@ -109,6 +119,7 @@ def verify():
                         "Test simulation present in release code")
         require(release_client, "Missing release API endpoint in DEX")
         require(account_link, "Missing full-page OpenAI sign-in link in DEX")
+        require(not missing_features, "Missing camera or picture features " + repr(missing_features))
         require(b"Fine-grained token" not in archive.read("assets/android-strings.json"),
                 "Obsolete private update fields in bundled translations")
         require(len([n for n in members if n.endswith(".wav")]) == 6, "Missing notification cues")
@@ -116,6 +127,7 @@ def verify():
     require(digest == Path(str(apk) + ".sha256").read_text().strip().split()[0], "Checksum file mismatch")
     print("PASS  release application, launcher, permissions, v3 signing, unmodified assets, six cues, no test fixtures")
     print("PASS  full-page OpenAI sign-in link and public update feed")
+    print("PASS  foreground standby, camera, video recorder, Gallery and picture editor")
     print(f"PASS  {len(native)} ARM64 libraries, 16 KiB APK and ELF LOAD alignment")
     print(next(line for line in signature.splitlines() if "certificate SHA-256 digest" in line))
     print(f"{apk.name}  {apk.stat().st_size:,} bytes  SHA256 {digest}")

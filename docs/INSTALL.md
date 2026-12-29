@@ -2,7 +2,7 @@
 
 **You can set up either connection first.** The glasses camera works without ChatGPT. You can sign in and call without registering the glasses. For calls, you need internet access and a personal ChatGPT Dot with calling enabled. No OpenAI API key is needed.
 
-On 1.0.2 or 1.0.3, open **Settings → App updates → Check now** to get the full-page sign-in. Install over the current app to keep your glasses connection. [Sign-in help](#sign-in-to-chatgpt) · [Glasses setup](#let-meta-ai-connect-dotcha)
+On 1.0.2 or later, open **Settings → App updates → Check now**. Install over the current app to keep your sign-in and glasses connection. [Camera and Gallery](#camera-and-gallery) · [Glasses remote](#use-the-glasses-controls) · [Sign-in help](#sign-in-to-chatgpt) · [Glasses setup](#let-meta-ai-connect-dotcha)
 
 ## Install the app
 
@@ -41,12 +41,31 @@ In the Developer Centre, check **Team → Verification**. For personal developme
 3. Check the glasses row in **App info**. If **DAT SDK** says **Not installed**, tap **Install** and wait for a version number. [Meta support describes the steps](https://github.com/meta/meta-wearables-dat-android/issues/129). If Meta AI shows “This app can’t connect to your glasses”, dismiss it and finish steps 1–3 before trying again.
 4. In Dotcha, tap **Register glasses in Meta AI → Connect glasses**, grant **Nearby devices**, and approve the request in Meta AI. Return to Dotcha. The glasses icon opens connection details. Developer Mode reads **Not checked** until Meta AI confirms registration.
 5. Select **Preview** beside **Connect camera**, tap the camera button, and allow the glasses camera in Meta AI. Keep the phone unlocked during setup.
-6. Wait for **Ready to shoot**, then press the round shutter. Use **Save to Gallery** if you want the original under **Pictures/Dotcha**. Close the photo, then use the square stop button to end the preview. Try **High resolution** for a single still without a viewfinder.
+6. Wait for **Ready to shoot**, then press the round shutter. Review the photo and tap **Save to Gallery** to keep it. Close the photo to return to the camera. The × at the top of the camera disconnects it.
 
 <details>
 <summary>See the glasses setup screen</summary>
 <img src="https://raw.githubusercontent.com/JNathan34/Dotcha-Android/main/docs/screens/glasses-setup.png" width="340" alt="Dotcha setup instructions and Open Meta AI button">
 </details>
+
+## Camera and Gallery
+
+Choose **Preview** beside **Connect camera** for photos and video. Choose **Photo only** to take a still without opening the live preview. You can also change quality in **Settings → Camera** before connecting.
+
+| Control | What it does |
+| --- | --- |
+| **Photo** | **Full resolution** requests the largest still available from the glasses. The preview freezes during transfer because [Meta uses a separate photo mode](https://github.com/meta/meta-wearables-dat-android/blob/main/.cursor/rules/camera-capture.mdc). **Large** and **Medium** request smaller stills. **Quick shot** takes a still while the preview is running. |
+| **Round shutter** | Review the photo, check its dimensions, rotate it if necessary and tap **Save to Gallery**. Dotcha keeps only the latest unsaved shot in memory. Save it before taking another one or closing the app. |
+| **Video** | Select 720 × 1280, 504 × 896 or 360 × 640 and 15, 24 or 30 fps. Defaults are 720 × 1280 and 24 fps. The live view shows the incoming size. Changing the stream restarts the preview. The [Android glasses SDK](https://github.com/meta/meta-wearables-dat-android/blob/main/.cursor/rules/camera-streaming.mdc#resolution-options) tops out at 720p. Actual throughput depends on the glasses and connection. |
+| **Sound on / off** | Choose whether to record microphone audio before tapping Record. If you do not want sound, switch it off. |
+| **Record** | Starts a local MP4 with the selected settings. Tap the red square to finish. Leaving the camera or losing the connection stops recording. Dotcha saves a playable clip when possible. A clip with fewer than two frames is discarded. |
+| **Gallery** | Open it from Home or the camera. Choose **All**, **Photos** or **Videos**. Tap an item to view or share it. Saved photos are in **Pictures/Dotcha** and recordings in **Movies/Dotcha**. Opening Gallery closes the camera. |
+
+The camera and Gallery work without ChatGPT. Standalone recordings are never sent to your Dot. Photo questions during a call use separate upload settings.
+
+## Personalise your Dot
+
+Tap the big picture or its pencil on Home, or open **Settings → Edit Dot picture**. Pick a colour or tap **Choose photo**. Drag to move, pinch to zoom or use the arrows and zoom slider. Tap **Save** to use the same picture on Home and calls. **Restore original → Save** removes your private picture. This changes only Dotcha on this phone.
 
 ## Sign in to ChatGPT
 
@@ -64,7 +83,7 @@ Dotcha uses its own browser session. Signing in to Chrome or the ChatGPT app sep
 
 1. [Sign in to ChatGPT](#sign-in-to-chatgpt) and load your Dot.
 2. Allow the microphone for calls and notifications for call controls. The **Glasses remote** switch defaults to on. Turn it off if you prefer to call only from the screen.
-3. Tap **Call [name]**. You can also call without glasses. Wait for **In call** and check the audio route before speaking. The sliders beside the call button open call options without dialling.
+3. Tap **Call [name]**. You can also call without glasses. Wait for **In call** and check the audio route before speaking. The **Call options** button beside Call opens the remote and call controls without dialling. The gear at the top of Home opens app-wide Settings.
 4. For a first photo question, point at a harmless object or a written number. Tap **Take a photo**, edit the question, check the destination and choose **Send photo** or **Discard**. Leaving the app clears an unapproved review.
 5. **Message accepted** confirms the post. **Photo verified** means the receipt identified the attachment. Check the chat if you see **Receipt unknown**. Cancelling a transfer cannot recall a file already uploaded. Dotcha does not automatically resend it.
 
@@ -81,7 +100,9 @@ Pause other media and choose the glasses in the Samsung **Media output** panel. 
 | Triple-tap or Previous Track during standby | Switch between **Continuous standby** and **One call**. |
 | Long-press the Dotcha launcher icon | **Call Dot** dials. **Auto-connect glasses** tries to resume an existing unlimited standby. |
 
-Wait for the long–short standby tone before redialling. Keep Dotcha in the background for standby. Another media app, Android power management, removing the app from Recents or a disconnected audio route can interrupt it. Reopen Dotcha to restore readiness. Reconnection alone never dials or takes a photo. With notifications allowed, Dotcha can remind you to reopen it when standby ends or a background recovery needs attention. Reminders are limited to one every 15 minutes.
+For ongoing standby, turn on **Glasses remote**, choose **Settings → Standby time → No limit** and leave **Call options → Continuous standby** on. Wait for the long–short tone. You can now swipe Dotcha away from Recents. Its foreground service remains in **Active apps** with a notification. Standby keeps the camera and microphone off. An existing call can continue after you leave the screen.
+
+To stop standby, turn off **Glasses remote**. Choosing **Stop** in [Android’s Active apps](https://developer.android.com/develop/background-work/services/fgs/handle-user-stopping) ends the app, including calls. Open Dotcha again to resume. Other media, power restrictions and Bluetooth changes can interrupt standby. Reconnecting alone never dials or takes a photo. A reminder to check the connection can appear if recovery fails, at most once every 15 minutes.
 
 ## Ask by voice
 
@@ -89,11 +110,13 @@ Start unlocked, in a connected call with the microphone unmuted. Tap **Enable ha
 
 | Language | Send one photo immediately | Ask first | Confirm within 10 seconds | Stop listening |
 | --- | --- | --- | --- | --- |
-| English | Check with my glasses | What is this? | Take a photo | Turn off hands-free |
+| English | Capture · Check with my glasses | What am I looking at? · What is this? | Take a photo · Take a picture · Capture | Turn off hands-free |
 | Español | Mira con mis gafas | ¿Qué es esto? | Haz una foto | Desactiva el manos libres |
 | 한국어 | 안경으로 확인해 줘 | 이거 뭐야? | 찍어 줘 | 핸즈프리 꺼 줘 |
 | 日本語 | メガネで確認して | これは何？ | 写真を撮って | ハンズフリーをオフにして |
 | 简体中文 | 用眼镜看一下 | 这是什么？ | 拍照 | 关闭免提 |
+
+Say a command as a separate phrase. For **What am I looking at?**, wait for the confirmation tone, then say **Take a photo** within ten seconds. Staying silent or saying **Cancel** skips the photo. **Short hints** hides extra explanations and examples. It leaves voice commands and the length of Dot’s answers unchanged.
 
 **Ask by voice** is a separate one-shot option. Choose review or immediate send, then speak the command within seven seconds. English recognition uses a bundled model. The other languages depend on the phone’s installed on-device recognition service. If speech is unavailable during a call, use the on-screen shutter and type the question.
 

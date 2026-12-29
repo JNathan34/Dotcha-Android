@@ -259,6 +259,7 @@ class VisualQuestions(private val model: Dotcha) {
                 metrics.note("Hands-free listening started")
                 cue(Cue.Ready)
             }
+            if (phase == PhotoPhase.Confirm) cue(Cue.Confirm)
             if (initial && model.options.prepare && model.options.quick && model.options.keep) prepare()
             syncButton()
             model.refreshNotification()
@@ -307,13 +308,14 @@ class VisualQuestions(private val model: Dotcha) {
             is Decision.Stop -> if (handsFree) stopHandsFree() else cancelRequest()
             is Decision.Capture -> {
                 metrics.note("Command recognized · Photo requested")
-                capture(decision.prompt, handsFree || voiceImmediate)
+                val prompt = if (Commands(Language.tag).isShortcut(decision.prompt)) defaultQuestion() else decision.prompt
+                capture(prompt, handsFree || voiceImmediate)
             }
             is Decision.Ask -> {
                 metrics.note("Awaiting confirmation")
                 phase = PhotoPhase.Confirm
                 timer?.cancel()
-                if (handsFree) { cue(Cue.Confirm); restart() } else question = text
+                if (handsFree) restart(0) else question = text
                 val token = epoch
                 timer = model.scope.launch {
                     delay(10000)

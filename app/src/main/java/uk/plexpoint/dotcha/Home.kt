@@ -27,13 +27,18 @@ import androidx.core.view.WindowCompat
 
 @Composable
 fun DotchaRoot(m: Dotcha) {
+    CompositionLocalProvider(LocalPicture provides m.pictures.current) { DotchaContent(m) }
+}
+
+@Composable
+private fun DotchaContent(m: Dotcha) {
     DotchaTheme {
         val activity = LocalActivity.current
         val login = m.page == Page.Login
         val web = m.browser.web
         val palette = colors
         val secure = !m.simulated && (login || m.page == Page.SavedPhoto || m.page == Page.Call ||
-            m.page == Page.Camera || m.page == Page.Choose)
+            m.page == Page.Camera || m.page == Page.Choose || m.page == Page.Gallery || m.sheet == Sheet.Picture)
         SideEffect {
             activity?.let {
                 val controller = WindowCompat.getInsetsController(it.window, it.window.decorView)
@@ -57,6 +62,7 @@ fun DotchaRoot(m: Dotcha) {
                     Page.Choose -> ChooseDot(m)
                     Page.Camera -> Viewfinder(m)
                     Page.SavedPhoto -> PhotoReview(m)
+                    Page.Gallery -> GalleryScreen(m)
                     Page.Options -> OptionsScreen(m)
                     Page.Call -> CallScreen(m)
                 }
@@ -133,11 +139,11 @@ private fun Home(m: Dotcha) {
                 Spacer(Modifier.weight(1f))
                 if (horizontal) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Avatar(cloud, Modifier.testTag("avatar"))
+                        EditableAvatar(m, cloud)
                         Column(horizontalAlignment = Alignment.CenterHorizontally) { intro() }
                     }
                 } else {
-                    Avatar(cloud, Modifier.testTag("avatar"))
+                    EditableAvatar(m, cloud)
                     Spacer(Modifier.height(if (tight) 8.dp else 16.dp))
                     intro()
                 }
@@ -149,6 +155,10 @@ private fun Home(m: Dotcha) {
                         DividerLine(if (largeText) 0.dp else 36.dp)
                     }
                     CameraStart(m, enabled && !m.restoring)
+                    DividerLine(if (largeText) 0.dp else 36.dp)
+                    RowAction(tr("Gallery"), Modifier.testTag("gallery"), Symbol.Photo,
+                        enabled = enabled && !m.clips.busy && !m.restoring) { m.gallery() }
+                    Spacer(Modifier.height(4.dp))
                 }
             }
         }
@@ -183,10 +193,16 @@ private fun Home(m: Dotcha) {
                     if (connected) m.dial() else m.openLogin()
                 }
                 if (connected) {
-                    val description = tr("Call options")
-                    Box(Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)).background(colors.panel)
-                        .testTag("callOptions").clickable(enabled, role = Role.Button) { m.page = Page.Options }
-                        .semantics { contentDescription = description }, contentAlignment = Alignment.Center) { Glyph(Symbol.Settings) }
+                    Row(Modifier.weight(.80f).heightIn(min = 56.dp).clip(RoundedCornerShape(18.dp))
+                        .background(colors.panel).testTag("callOptions")
+                        .clickable(enabled, role = Role.Button) { m.page = Page.Options }
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        if (!largeText) Glyph(Symbol.Settings, size = 19.dp)
+                        Label(tr("Call options"), Modifier.weight(1f, fill = false), size = 15,
+                            weight = FontWeight.SemiBold, center = true)
+                    }
                 }
             }
         }
@@ -203,10 +219,10 @@ private fun CameraStart(m: Dotcha, enabled: Boolean) {
         registered -> tr("Connect camera")
         else -> tr("Register glasses in Meta AI")
     }
-    val stacked = largeText || m.latest != null || m.options.mode == CaptureMode.Full && Language.locale.language != "en"
+    val stacked = largeText || m.options.mode == CaptureMode.Full && Language.locale.language != "en"
     val mode: @Composable () -> Unit = {
         Box {
-            Row(Modifier.heightIn(min = 44.dp).clickable(enabled, role = Role.Button) { menu = true }.testTag("captureMode"),
+            Row(Modifier.clickable(enabled, role = Role.Button) { menu = true }.heightIn(min = 48.dp).testTag("captureMode"),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Note(tr(m.options.mode.title), size = 15)
                 Glyph(Symbol.Mode, size = 15.dp, tint = colors.detail)
@@ -223,10 +239,9 @@ private fun CameraStart(m: Dotcha, enabled: Boolean) {
     }
     Column(Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (m.latest != null) Thumbnail(m)
             ControlTitle(title, symbol = if (registered) Symbol.Camera else Symbol.External,
                 modifier = Modifier.weight(1f).testTag("start").clickable(enabled, role = Role.Button) { m.connectCamera() }
-                    .heightIn(min = 46.dp).padding(vertical = 5.dp))
+                    .heightIn(min = 48.dp).padding(vertical = 5.dp))
             if (registered && !stacked) mode()
         }
         if (stacked && registered) mode()
@@ -239,6 +254,7 @@ fun RemoteSwitch(m: Dotcha, home: Boolean) {
     val ready = m.remote.armed
     val badge = when {
         !enabled -> tr("Off")
+        ready && home && !m.options.continuous -> tr("One call")
         ready && home -> if (m.options.minutes == 0) tr("No limit") else tr("Standby")
         home -> tr(m.remote.state.label)
         else -> ""
@@ -267,7 +283,11 @@ internal fun BrowserView(web: WebView, modifier: Modifier, interactive: Boolean,
         AndroidView(factory = { context ->
             (web.parent as? ViewGroup)?.removeView(web)
             SignInViewport(context, web)
-        }, modifier = modifier, update = { host ->
+        }, modifier = modifier, onReset = null, onRelease = { host ->
+            // The app's signing and call channel outlives the activity. Detach
+            // the old host without destroying a page already in a newer host.
+            if (web.parent === host) host.removeView(web)
+        }, update = { host ->
             host.fitPage = fit
             web.importantForAccessibility = if (interactive) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
             web.isFocusable = interactive

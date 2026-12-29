@@ -1,6 +1,7 @@
 package uk.plexpoint.dotcha
 
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -8,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -55,9 +57,16 @@ fun ValueRow(label: String, value: String, strong: Boolean = false) {
 @Composable
 fun Panel(m: Dotcha, sheet: Sheet) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = { m.sheet = null }, sheetState = state, containerColor = colors.paper,
+    val fixed = sheet == Sheet.Settings || sheet == Sheet.Picture
+    ModalBottomSheet(onDismissRequest = { if (sheet == Sheet.Picture) m.back() else m.sheet = null }, sheetState = state, containerColor = colors.paper,
+        sheetGesturesEnabled = !fixed,
         contentColor = colors.ink, dragHandle = null, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
+        if (sheet == Sheet.Picture) {
+            PictureEditor(m)
+            return@ModalBottomSheet
+        }
         val title = when (sheet) {
+            Sheet.Picture -> "Dot picture"
             Sheet.Settings -> "Settings"
             Sheet.Connection -> "Connection details"
             Sheet.Stats -> "Speed and battery"
@@ -70,16 +79,29 @@ fun Panel(m: Dotcha, sheet: Sheet) {
         }
         Column(Modifier.fillMaxWidth().fillMaxHeight(.94f).padding(horizontal = 18.dp).navigationBarsPadding()
             .testTag("sheet" + sheet.name), horizontalAlignment = Alignment.CenterHorizontally) {
-            Spacer(Modifier.height(9.dp))
-            Box(Modifier.size(38.dp, 5.dp).background(colors.separator, RoundedCornerShape(10.dp)))
-            TopBar(tr(title), m::back) {
-                TextAction(tr("Done")) { m.sheet = null }
+            // Keep one scroll owner for the list. The sheet must not consume a
+            // second fling or stretch the viewport when the last row is reached.
+            val header = if (!fixed) Modifier else Modifier.pointerInput(sheet) {
+                var travel = 0f
+                detectVerticalDragGestures(onDragStart = { travel = 0f }, onDragEnd = {
+                    if (travel > 64.dp.toPx()) m.sheet = null
+                }) { _, delta -> travel = (travel + delta).coerceAtLeast(0f) }
             }
-            Spacer(Modifier.height(10.dp))
+            Column(header.fillMaxWidth().testTag("sheetHeader"), horizontalAlignment = Alignment.CenterHorizontally) {
+                Spacer(Modifier.height(9.dp))
+                Box(Modifier.size(38.dp, 5.dp).background(colors.separator, RoundedCornerShape(10.dp)))
+                TopBar(tr(title), m::back) {
+                    TextAction(tr("Done")) { m.sheet = null }
+                }
+                Spacer(Modifier.height(10.dp))
+            }
             key(sheet) {
-                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                val scroll = rememberScrollState()
+                val body = Modifier.fillMaxWidth().weight(1f).testTag("sheetScroll")
+                Column(if (fixed) body.verticalScroll(scroll, overscrollEffect = null) else body.verticalScroll(scroll),
                     verticalArrangement = Arrangement.spacedBy(20.dp)) {
                     when (sheet) {
+                        Sheet.Picture -> Unit
                         Sheet.Settings -> SettingsPanel(m)
                         Sheet.Connection -> ConnectionPanel(m)
                         Sheet.Stats -> StatsPanel(m)
@@ -145,7 +167,19 @@ fun CaptureSettings(m: Dotcha) {
 @Composable
 private fun SettingsPanel(m: Dotcha) {
     val o = m.options
-    Section(tr("Glasses remote"), tr("Changes apply next time. Switching the remote off keeps it off even after you put the glasses back on or restart the app. Allow hands-free auto-start separately.")) {
+    if (m.page == Page.Home && !m.cameraPending) {
+        Group {
+            Row(Modifier.fillMaxWidth().heightIn(min = 68.dp).testTag("pictureSettings")
+                .clickable(role = Role.Button) { m.openPicture() },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Avatar(44.dp)
+                Label(tr("Edit Dot picture"), Modifier.weight(1f), size = 17, weight = FontWeight.Medium)
+                Glyph(Symbol.Chevron, size = 15.dp, tint = colors.detail)
+            }
+        }
+    }
+    Section(tr("Glasses remote"), tr("Once ready, Dotcha stays in Active apps when you swipe it away from Recents.") +
+        " " + tr("Standby keeps the mic and camera off. Turn off Glasses remote to stop it.")) {
         DurationPicker(m)
         DividerLine()
         ToggleLine(tr("Quieter standby tone"), o.quiet) { m.edit(o.copy(quiet = it)) }
@@ -162,6 +196,11 @@ private fun SettingsPanel(m: Dotcha) {
             TextAction(tr("Forget auto-start setting"), danger = true) { m.remote.forgetGrant() }
         }
     }
+    if (m.page == Page.Home) {
+        Section(tr("Camera"), tr("Full resolution pauses the preview for a sharper photo. Quick shot keeps it running.")) {
+            QualityControls(m)
+        }
+    }
     Section(tr("Hands-free"), tr("Only affects tones played by %@. Capture indicators and call volume are unchanged.", "Dotcha")) {
         CaptureSettings(m)
         DividerLine()
@@ -169,7 +208,8 @@ private fun SettingsPanel(m: Dotcha) {
         Segment(listOf("Low", "Normal", "High").map { tr(it) }, o.volume) { m.edit(o.copy(volume = it)) }
         Spacer(Modifier.height(6.dp))
         DividerLine()
-        ToggleLine(tr("Short hints"), o.hints) { m.edit(o.copy(hints = it)) }
+        ToggleLine(tr("Short hints"), o.hints, Modifier.testTag("shortHints"),
+            subtitle = tr("Hide extra tips and voice examples. This won’t change commands or replies.")) { m.edit(o.copy(hints = it)) }
         DividerLine()
         RowAction(tr("Tone guide"), symbol = Symbol.Wave) { m.sheet = Sheet.Tones }
     }
@@ -190,7 +230,9 @@ private fun SettingsPanel(m: Dotcha) {
             TextAction(tr("Disconnect"), true, !m.call.busy && !m.loading) { m.dialog = Dialog.Disconnect }
         }
         DividerLine()
-        ValueRow("Dotcha", BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")")
+        Box(Modifier.testTag("settingsVersion")) {
+            ValueRow("Dotcha", BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")")
+        }
     }
 }
 
@@ -300,7 +342,8 @@ private fun GuidePanel(m: Dotcha) {
         RowAction(tr("Open Meta AI"), symbol = Symbol.External) { m.openMeta() }
     }
     Section("Dotcha") {
-        Note(tr("Allow Nearby devices, microphone and notifications. Leave Dotcha in the background and use No limit for continuous standby."),
+        Note(tr("Allow Nearby devices, microphone and notifications. Choose No limit for continuous standby.") +
+            " " + tr("Once ready, Dotcha stays in Active apps when you swipe it away from Recents."),
             Modifier.padding(top = 12.dp), size = 15)
         RowAction(tr("Open Settings"), symbol = Symbol.External) { m.openSettings() }
     }

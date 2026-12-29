@@ -9,10 +9,14 @@ The Windows checks use local fixtures and Robolectric's Android framework and na
 | Release startup | The real release source set on simulated API 34, 35 and 36. No preselected Dot, simulated session, call or service. The debug-only simulation switch is absent. |
 | Android screens | Compose interactions, dark mode, five languages, portrait layouts from 320 to 412 dp wide, landscape, review, keyboard editing, cancellation, call state, reconnect, diagnostics, settings and history. Renders are in [screens](screens). |
 | Call safety | An ordinary relaunch and a public callback URI do not dial. Old notification controls cannot affect the next call. Standby reminders require permission, have no call actions and respect the 15-minute limit. Late creation, cancellation, server cleanup, conflicts, microphone state and audio-only offers are tested. |
-| Photos | I420 conversion, resizing, manual review and discard, in-flight cancellation, receipt validation and destination changes use local images and scripted responses. |
+| Standby | A simulated Bluetooth route on API 34, 35 and 36 exercises the real service, foreground notification and removal from Recents. The checks cover taking the glasses off, reconnection, opening and closing the camera, and an explicit stop. |
+| Photos | Checks cover I420 conversion, preview downscaling, both sensor rotations, full-size originals, manual rotation, review, discard, cancellation, receipts and recipient changes. |
+| Gallery | A local Android content provider checks the app and folder filters, media order, read-only sharing, full-size saving, failure cleanup and reopening a shot for display or a private avatar. |
+| Recording | Tests exercise the frame pool, encoder thread, backpressure, stopping twice, short recordings and error cleanup. A separate Windows check took frames from the compiled app queue and used FFmpeg for nine size and rate combinations. Decoded clips retained both colour bands and portrait dimensions. Android’s EGL and MediaRecorder path requires the device test below. |
+| Appearance | Tests check the switch thumb geometry, repeated flings at the settings footer, colour choices, crop and zoom controls, activity recreation, cancellation, restoring the original and reloading a private photo. |
 | Meta | Actual SDK initialization and Mock Device Kit registration state on the JVM. Tests cover the [setup dialog](screens/glasses-setup.png), its guide link, unknown Developer Mode status, missing companion app, missing glasses and a late error during sign-in. |
 | Commands | Language parsing, negation, confirmation, expiry, mute, physical shutter filtering and binding of consent to the glasses, audio output and Dot thread. |
-| English speech | A separate PC test using the packaged model and two synthetic voices in 10 ms PCM chunks matched the four commands per voice and rejected eleven other utterances per voice. This does not measure microphone, noise or accent performance on a phone. |
+| English speech | A separate PC check used the packaged recogniser model, two synthetic voices and 58 recordings in 10 ms PCM chunks. Both voices matched “Capture”, “What am I looking at?”, “Take a photo” and “Check with my glasses”. All 32 non-command samples were ignored. One rendition of the longer “Capture a photo” fell below the confidence threshold. Real microphone, noise and accent performance may vary. |
 | Browser contract | Node tests run the supplied signalling and photo scripts and the Android wrapper against local, synthetic web responses. |
 | Sign-in | Tests cover the account link, approved origins, the return path, a slow redirect, manual retry and the native sign-in control below ChatGPT home. Compose tests cover 384 dp portrait, 320 dp portrait and 832 dp landscape widths. A test-only WebView shadow applies the parent’s bounds because Robolectric has no Chromium layout provider. |
 | Update screen | Release UI tests on Android 14, 15 and 16 verify automatic scheduling at launch, the absence of a token form, the manual check button, the on/off switch and navigation back to Settings. |
@@ -41,7 +45,7 @@ For the offline UI demo, install a debug build, open the glasses icon and enable
 
 ## Android-only tests
 
-Eight instrumentation cases compile with `:app:assembleDebugAndroidTest`. Run them on an isolated Android test device with a current WebView. First check `adb devices -l`. Use a dedicated target and the debug package only. Do not run the connected suite across unrelated devices.
+Nine instrumentation cases compile with `:app:assembleDebugAndroidTest`. Run them on an isolated Android test device with a current WebView. First check `adb devices -l`. Use a dedicated target and the debug package only. Do not run the connected suite across unrelated devices.
 
 ```powershell
 $env:ANDROID_SERIAL = '<authorized-test-device-serial>'
@@ -50,19 +54,20 @@ $env:ANDROID_SERIAL = '<authorized-test-device-serial>'
 
 - `WearablesTest` uses Meta’s Mock Device Kit for wear state and camera permission, session reuse and full still capture, preview and still capture, and capture-button filtering. Its native Android pairing library cannot run in the Windows JVM.
 - `NativeAudioTest` uses two local WebRTC peers. Recording and playout stay disabled. It checks audio-only SDP, connectivity, an output signal over the data channel and cleanup.
+- `ClipRecordingTest` sends synthetic I420 frames through the app’s EGL and MediaRecorder path at each size, checks portrait geometry, colour orientation, silent video and Gallery publication, then deletes the test clips.
 - `WebChannelTest` uses local documents with networking blocked. It checks the private world, top-level origin, cookie policy and the response path. It walks through local stand-ins for each sign-in page and verifies that Dot lookup stays unavailable on redirects and provider pages. It also resizes a clipped panel and sends a tap to the actual WebView. No user account is involved.
 
-These eight cases are **compiled and unrun** until executed on Android.
+These nine cases are **compiled and unrun** until executed on Android.
 
 ## First test on an S24 Ultra
 
 Use a spare piece of paper with a random number as the only photo subject. Keep accounts, names and private information out of screenshots and logs.
 
 1. Follow [installation](INSTALL.md) and check that Dotcha launches without calling or requesting the phone camera. Open the glasses icon and confirm that the registration and wear state reflect Meta AI.
-2. Before signing in, preview the glasses camera. Take one photo, save it, and verify a single original under **Pictures/Dotcha**. Stop the camera. Try a high-resolution still and confirm the preview stays closed.
+2. Use **Preview** and compare the orientation of a full-resolution still and a quick shot with the live view. Check the dimensions after saving in **Pictures/Dotcha**. Try **Photo only** without a preview. Record a short clip with and without sound, stop, play it in Gallery and check **Movies/Dotcha**. Check that leaving the camera stops recording.
 3. Open **Sign in to ChatGPT**. Verify that `auth.openai.com` shows an account chooser or the full form. Confirm that waiting 12 seconds keeps the form intact. Open and dismiss the keyboard, complete sign-in and check that **Load my Dot** becomes available back on `chatgpt.com`. Select the correct Dot, place an unlocked call and confirm that the glasses carry both microphone and playback audio. Mute and unmute from the app and notification. End the call and verify the microphone indicator clears.
 4. During a new call, review and discard one photo. Start a second review and background the app before sending. Confirm no chat post for either. Explicitly send one harmless photo question and check the correct chat, the receipt and the spoken answer separately.
-5. Test one-shot voice review before enabling hands-free. Try a negative phrase and let a pending confirmation expire. Neither should take a photo. Confirm one deliberate request, then mute and verify that unmuting leaves hands-free off.
+5. Test one-shot voice review before enabling hands-free. Try a negative phrase and let a pending confirmation expire. Neither should take a photo. Say “Capture” once. Then ask “What am I looking at?” and confirm with “Take a photo” after the tone. Check each post separately. Muting must stop hands-free.
 6. Test **Quick capture**, **Keep camera connected** and **Prepare for the first photo** separately. Preparation should never take a still. Check that the preview closes on timeout, mute and hang-up. If testing the optional shutter, use one short press and verify one message. A hold, double press or pause must not send one.
-7. With other media paused, test the remote first unlocked, then locked. Confirm that doffing or folding the glasses suspends standby, that reconnecting alone does not dial and that the duration and one-call settings are honoured. Check calls after competing audio, a brief network interruption and a Bluetooth disconnect.
+7. With other media paused, wait for remote readiness, swipe Dotcha out of Recents and check **Active apps**. Test the remote first unlocked, then locked. Confirm that removing or folding the glasses suspends standby, that reconnecting alone does not dial and that the duration and one-call settings are honoured. Check calls after competing audio, a brief network interruption and a Bluetooth disconnect.
 8. Disconnect from ChatGPT and reopen. The previous Dot must not load. Unregister the glasses only if you want to remove Dotcha’s Meta access.

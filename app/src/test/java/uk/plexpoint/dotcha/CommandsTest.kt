@@ -70,6 +70,30 @@ class CommandsTest {
         assertEquals(Decision.Nothing, gate.accept("Take a photo", 1010, null, true))
     }
 
+    @Test fun captureIsAnExactRequestAndLookingAtKeepsTheOriginalQuestion() {
+        val commands = Commands("en-GB")
+        val gate = CommandGate(commands)
+        fun hear(phrase: String, at: Long = 1000) = gate.accept(phrase, at, null, true)
+        assertEquals(Decision.Capture("Capture!"), hear("Capture!"))
+        assertEquals(Decision.Capture("capture a photo"), hear("capture a photo"))
+        for (phrase in listOf("What am I looking at?", "What am I looking at right now?",
+                "Can you see what I’m looking at?", "What can you see?", "What’s in front of me?")) {
+            for (confirmation in listOf("Take a photo", "Take a picture", "Capture")) {
+                assertEquals(Decision.Ask, hear(phrase))
+                assertEquals(Decision.Capture(phrase), hear(confirmation, 10999))
+                assertNull(gate.deadline)
+            }
+        }
+        assertEquals(Decision.Ask, hear("What am I looking at?"))
+        assertEquals(Decision.Canceled, hear("capture", 11000))
+        listOf("take a picture", "please capture", "don't capture", "do not capture",
+            "if I say capture", "capture again", "screen capture", "capture, no cancel",
+            "what am I looking at tomorrow", "capture two photos", "I said capture").forEach {
+            assertEquals(it, Decision.Nothing, hear(it))
+        }
+        assertEquals(Command.Ignore, Commands("es-ES").classify("capture"))
+    }
+
     @Test fun koreanConversationalExamples() {
         val commands = Commands("ko-KR")
         fun check(expected: Command, vararg cases: String) = cases.forEach {

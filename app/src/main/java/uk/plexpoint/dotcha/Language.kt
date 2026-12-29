@@ -41,3 +41,6 @@ fun tr(key: String, vararg values: Any): String {
     if (values.isEmpty()) return format
     return String.format(Language.locale, format.replace("%@", "%s"), *values)
 }
+
+internal fun voiceExample() = if (Language.locale.language == "en")
+    "“Capture” or “Check with my glasses”" else tr("“Check with my glasses”")

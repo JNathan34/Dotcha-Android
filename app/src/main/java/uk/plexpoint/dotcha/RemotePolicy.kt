@@ -5,7 +5,8 @@ enum class RemoteEffect { Call, End, ChangeMode, Disarm, Ignore }
 enum class RemoteState(val label: String) {
     Off("Off"), Waiting("Waiting for glasses"), Audio("Waiting for glasses audio"), Busy("Waiting for playback"),
     Paused("Standby resumes when you put the same glasses back on and their audio reconnects."),
-    Microphone("Check microphone access."), Ready("Remote standby"), Calling("In call")
+    Microphone("Check microphone access."), Camera("Camera open · Remote paused"),
+    Ready("Remote standby"), Calling("In call")
 }
 
 /** Snapshot the exact recipient shown before leaving Dotcha for a Meta AI permission prompt. */

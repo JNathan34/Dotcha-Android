@@ -1,4 +1,418 @@
 {
+  "Continuous standby": {
+    "es": "Espera continua",
+    "ko": "계속 대기",
+    "ja": "連続待機",
+    "zh-Hans": "持续待机"
+  },
+  "One call": {
+    "es": "Una llamada",
+    "ko": "한 번만 통화",
+    "ja": "通話1回",
+    "zh-Hans": "单次通话"
+  },
+  "Stay ready after a remote call. Turn off for one call only.": {
+    "es": "Sigue en espera después de una llamada con las gafas. Desactívalo para una sola llamada.",
+    "ko": "안경으로 통화한 후에도 대기해요. 한 번만 통화하려면 끄세요.",
+    "ja": "リモコンでの通話後も待機します。1 回だけ通話するにはオフにします。",
+    "zh-Hans": "通过眼镜发起通话后继续待机。关闭后仅可拨打一次。"
+  },
+  "All": {
+    "es": "Todo",
+    "ko": "전체",
+    "ja": "すべて",
+    "zh-Hans": "全部"
+  },
+  "Allow Nearby devices, microphone and notifications. Choose No limit for continuous standby.": {
+    "es": "Permite el acceso a dispositivos cercanos, al micrófono y a las notificaciones. Elige Sin límite para mantener la espera activa.",
+    "ko": "근처 기기, 마이크, 알림을 허용하세요. 계속 대기하려면 무제한을 선택하세요.",
+    "ja": "付近のデバイス、マイク、通知を許可してください。常に待機するには「無制限」を選んでください。",
+    "zh-Hans": "请允许访问附近的设备、麦克风和通知。选择“不限时”即可持续待机。"
+  },
+  "Allow microphone access or turn off Record sound.": {
+    "es": "Permite el acceso al micrófono o desactiva Grabar sonido.",
+    "ko": "마이크 접근을 허용하거나 소리 녹음을 끄세요.",
+    "ja": "マイクの使用を許可するか、「音声を録音」をオフにしてください。",
+    "zh-Hans": "请允许使用麦克风，或关闭“录制声音”。"
+  },
+  "Camera": {
+    "es": "Cámara",
+    "ko": "카메라",
+    "ja": "カメラ",
+    "zh-Hans": "相机"
+  },
+  "Camera open · Remote paused": {
+    "es": "Cámara abierta · Control en pausa",
+    "ko": "카메라 사용 중 · 리모컨 일시 중지",
+    "ja": "カメラ使用中 · リモコン一時停止中",
+    "zh-Hans": "相机已打开 · 遥控已暂停"
+  },
+  "Change photo": {
+    "es": "Cambiar foto",
+    "ko": "사진 변경",
+    "ja": "写真を変更",
+    "zh-Hans": "更换照片"
+  },
+  "Choose photo": {
+    "es": "Elegir foto",
+    "ko": "사진 선택",
+    "ja": "写真を選択",
+    "zh-Hans": "选择照片"
+  },
+  "Couldn’t load Gallery.": {
+    "es": "No se ha podido abrir la galería.",
+    "ko": "갤러리를 불러올 수 없어요.",
+    "ja": "ギャラリーを読み込めませんでした。",
+    "zh-Hans": "无法加载图库。"
+  },
+  "Couldn’t save video. Check storage and try again.": {
+    "es": "No se ha podido guardar el vídeo. Comprueba el espacio libre y vuelve a intentarlo.",
+    "ko": "동영상을 저장하지 못했어요. 여유 공간을 확인하고 다시 시도하세요.",
+    "ja": "動画を保存できませんでした。空き容量を確認してもう一度お試しください。",
+    "zh-Hans": "无法保存视频。请检查可用空间后重试。"
+  },
+  "Couldn’t update the picture. Try another photo.": {
+    "es": "No se ha podido cambiar la imagen. Prueba con otra foto.",
+    "ko": "사진을 변경하지 못했어요. 다른 사진을 선택하세요.",
+    "ja": "画像を更新できませんでした。別の写真をお試しください。",
+    "zh-Hans": "无法更新头像。请换一张照片。"
+  },
+  "Dot picture": {
+    "es": "Imagen de Dot",
+    "ko": "Dot 사진",
+    "ja": "Dot の画像",
+    "zh-Hans": "Dot 头像"
+  },
+  "Drag to move or pinch to zoom.": {
+    "es": "Arrastra para mover y pellizca para ajustar el zoom.",
+    "ko": "드래그해 이동하거나 두 손가락으로 확대 또는 축소하세요.",
+    "ja": "ドラッグで移動、ピンチで拡大・縮小できます。",
+    "zh-Hans": "拖动可移动，双指捏合可缩放。"
+  },
+  "Edit Dot picture": {
+    "es": "Editar imagen de Dot",
+    "ko": "Dot 사진 편집",
+    "ja": "Dot の画像を編集",
+    "zh-Hans": "编辑 Dot 头像"
+  },
+  "Full resolution": {
+    "es": "Resolución máxima",
+    "ko": "최대 해상도",
+    "ja": "フル解像度",
+    "zh-Hans": "全分辨率"
+  },
+  "Full resolution pauses the preview for a sharper photo. Quick shot keeps it running.": {
+    "es": "La resolución máxima pausa la vista previa para obtener una foto más nítida. La captura rápida la mantiene activa.",
+    "ko": "최대 해상도에서는 더 선명한 사진을 위해 미리보기가 잠시 멈춰요. 빠른 촬영에서는 미리보기가 유지돼요.",
+    "ja": "フル解像度では鮮明な写真を撮るためプレビューが一時停止します。クイック撮影では停止しません。",
+    "zh-Hans": "全分辨率拍照时会暂停预览，以获得更清晰的照片。快速拍摄会保持预览。"
+  },
+  "Gallery": {
+    "es": "Galería",
+    "ko": "갤러리",
+    "ja": "ギャラリー",
+    "zh-Hans": "图库"
+  },
+  "Graphite": {
+    "es": "Grafito",
+    "ko": "그래파이트",
+    "ja": "グラファイト",
+    "zh-Hans": "石墨灰"
+  },
+  "Hide extra tips and voice examples. This won’t change commands or replies.": {
+    "es": "Oculta los consejos adicionales y ejemplos de voz. Los comandos y las respuestas no cambian.",
+    "ko": "추가 팁과 음성 예시를 숨겨요. 명령어나 답변은 바뀌지 않아요.",
+    "ja": "補足や音声の例を非表示にします。コマンドや回答は変わりません。",
+    "zh-Hans": "隐藏额外提示和语音示例。不会改变指令或回复。"
+  },
+  "Large": {
+    "es": "Grande",
+    "ko": "크게",
+    "ja": "大",
+    "zh-Hans": "大"
+  },
+  "Leaving the camera stops and saves your video.": {
+    "es": "Al salir de la cámara, la grabación se detiene y el vídeo se guarda.",
+    "ko": "카메라를 닫으면 녹화가 중지되고 동영상이 저장돼요.",
+    "ja": "カメラを閉じると録画が停止し、動画が保存されます。",
+    "zh-Hans": "离开相机后会停止录制并保存视频。"
+  },
+  "Medium": {
+    "es": "Mediana",
+    "ko": "보통",
+    "ja": "中",
+    "zh-Hans": "中"
+  },
+  "Move down": {
+    "es": "Mover abajo",
+    "ko": "아래로 이동",
+    "ja": "下に移動",
+    "zh-Hans": "下移"
+  },
+  "Move left": {
+    "es": "Mover a la izquierda",
+    "ko": "왼쪽으로 이동",
+    "ja": "左に移動",
+    "zh-Hans": "左移"
+  },
+  "Move right": {
+    "es": "Mover a la derecha",
+    "ko": "오른쪽으로 이동",
+    "ja": "右に移動",
+    "zh-Hans": "右移"
+  },
+  "Move up": {
+    "es": "Mover arriba",
+    "ko": "위로 이동",
+    "ja": "上に移動",
+    "zh-Hans": "上移"
+  },
+  "My photo": {
+    "es": "Mi foto",
+    "ko": "내 사진",
+    "ja": "自分の写真",
+    "zh-Hans": "我的照片"
+  },
+  "Nothing saved here yet": {
+    "es": "Aún no has guardado nada",
+    "ko": "저장된 항목이 없어요",
+    "ja": "保存した項目はありません",
+    "zh-Hans": "还没有保存任何内容"
+  },
+  "Once ready, Dotcha stays in Active apps when you swipe it away from Recents.": {
+    "es": "Cuando esté listo, Dotcha seguirá en Aplicaciones activas aunque lo quites de Recientes.",
+    "ko": "준비가 끝나면 최근 앱에서 닫아도 Dotcha는 실행 중인 앱에 남아요.",
+    "ja": "準備が整うと、最近使ったアプリから閉じても Dotcha は実行中のアプリに残ります。",
+    "zh-Hans": "就绪后，即使从最近任务中划走 Dotcha，它也会保留在正在运行的应用中。"
+  },
+  "Only on this phone. Your picture won’t be sent to ChatGPT.": {
+    "es": "Solo en este teléfono. La imagen no se enviará a ChatGPT.",
+    "ko": "이 휴대전화에만 저장되며 ChatGPT로 전송되지 않아요.",
+    "ja": "この端末だけに保存され、ChatGPT には送信されません。",
+    "zh-Hans": "头像仅保存在此手机上，不会发送到 ChatGPT。"
+  },
+  "Open Dotcha to restart glasses standby.": {
+    "es": "Abre Dotcha para reactivar la espera de las gafas.",
+    "ko": "안경 대기를 다시 시작하려면 Dotcha를 여세요.",
+    "ja": "メガネの待機を再開するには Dotcha を開いてください。",
+    "zh-Hans": "打开 Dotcha 以恢复眼镜待机。"
+  },
+  "Original": {
+    "es": "Original",
+    "ko": "기본",
+    "ja": "オリジナル",
+    "zh-Hans": "原始"
+  },
+  "Peach": {
+    "es": "Melocotón",
+    "ko": "피치",
+    "ja": "ピーチ",
+    "zh-Hans": "蜜桃色"
+  },
+  "Photo": {
+    "es": "Foto",
+    "ko": "사진",
+    "ja": "写真",
+    "zh-Hans": "照片"
+  },
+  "Photo only": {
+    "es": "Solo foto",
+    "ko": "사진 전용",
+    "ja": "写真のみ",
+    "zh-Hans": "仅拍照"
+  },
+  "Photos": {
+    "es": "Fotos",
+    "ko": "사진",
+    "ja": "写真",
+    "zh-Hans": "照片"
+  },
+  "Photos you save and videos you record in Dotcha appear here.": {
+    "es": "Aquí encontrarás las fotos que guardes y los vídeos que grabes con Dotcha.",
+    "ko": "Dotcha에서 저장한 사진과 녹화한 동영상이 여기에 표시돼요.",
+    "ja": "Dotcha で保存した写真と撮影した動画がここに表示されます。",
+    "zh-Hans": "你在 Dotcha 中保存的照片和录制的视频会显示在这里。"
+  },
+  "Quick shot": {
+    "es": "Captura rápida",
+    "ko": "빠른 촬영",
+    "ja": "クイック撮影",
+    "zh-Hans": "快速拍摄"
+  },
+  "Record": {
+    "es": "Grabar",
+    "ko": "녹화",
+    "ja": "録画",
+    "zh-Hans": "录制"
+  },
+  "Record sound": {
+    "es": "Grabar sonido",
+    "ko": "소리 녹음",
+    "ja": "音声を録音",
+    "zh-Hans": "录制声音"
+  },
+  "Record video": {
+    "es": "Grabar vídeo",
+    "ko": "동영상 녹화",
+    "ja": "動画を撮影",
+    "zh-Hans": "录制视频"
+  },
+  "Recording": {
+    "es": "Grabando",
+    "ko": "녹화 중",
+    "ja": "録画中",
+    "zh-Hans": "录制中"
+  },
+  "Recording with sound": {
+    "es": "Grabando con sonido",
+    "ko": "소리와 함께 녹화 중",
+    "ja": "音声付きで録画中",
+    "zh-Hans": "正在录制有声视频"
+  },
+  "Recording without sound": {
+    "es": "Grabando sin sonido",
+    "ko": "소리 없이 녹화 중",
+    "ja": "音声なしで録画中",
+    "zh-Hans": "正在录制无声视频"
+  },
+  "Reset crop": {
+    "es": "Restablecer recorte",
+    "ko": "자르기 초기화",
+    "ja": "切り抜きをリセット",
+    "zh-Hans": "重置裁剪"
+  },
+  "Restore original": {
+    "es": "Restaurar original",
+    "ko": "기본 사진 복원",
+    "ja": "元の画像に戻す",
+    "zh-Hans": "恢复原图"
+  },
+  "Review and save before taking another photo.": {
+    "es": "Revísala y guárdala antes de hacer otra foto.",
+    "ko": "다른 사진을 찍기 전에 확인하고 저장하세요.",
+    "ja": "次の写真を撮る前に確認して保存してください。",
+    "zh-Hans": "请在拍摄下一张照片之前查看并保存。"
+  },
+  "Rose": {
+    "es": "Rosa",
+    "ko": "로즈",
+    "ja": "ローズ",
+    "zh-Hans": "玫瑰色"
+  },
+  "Rotate photo": {
+    "es": "Girar foto",
+    "ko": "사진 회전",
+    "ja": "写真を回転",
+    "zh-Hans": "旋转照片"
+  },
+  "Save": {
+    "es": "Guardar",
+    "ko": "저장",
+    "ja": "保存",
+    "zh-Hans": "保存"
+  },
+  "Saving video…": {
+    "es": "Guardando vídeo…",
+    "ko": "동영상 저장 중…",
+    "ja": "動画を保存中…",
+    "zh-Hans": "正在保存视频…"
+  },
+  "Share": {
+    "es": "Compartir",
+    "ko": "공유",
+    "ja": "共有",
+    "zh-Hans": "分享"
+  },
+  "Sky": {
+    "es": "Cielo",
+    "ko": "하늘색",
+    "ja": "スカイ",
+    "zh-Hans": "天蓝色"
+  },
+  "Sound off": {
+    "es": "Sin sonido",
+    "ko": "소리 끔",
+    "ja": "音声なし",
+    "zh-Hans": "声音关"
+  },
+  "Sound on": {
+    "es": "Con sonido",
+    "ko": "소리 켬",
+    "ja": "音声あり",
+    "zh-Hans": "声音开"
+  },
+  "Standby keeps the mic and camera off. Turn off Glasses remote to stop it.": {
+    "es": "El micrófono y la cámara permanecen apagados durante la espera. Desactiva el control de las gafas para salir de ella.",
+    "ko": "대기 중에는 마이크와 카메라가 꺼져 있어요. 대기를 중지하려면 안경 리모컨을 끄세요.",
+    "ja": "待機中はマイクとカメラはオフです。待機を終了するにはメガネのリモコンをオフにしてください。",
+    "zh-Hans": "待机时麦克风和相机保持关闭。关闭眼镜遥控即可停止待机。"
+  },
+  "Starting video…": {
+    "es": "Iniciando grabación…",
+    "ko": "녹화 시작 중…",
+    "ja": "録画を開始中…",
+    "zh-Hans": "正在开始录制…"
+  },
+  "Stop recording": {
+    "es": "Detener grabación",
+    "ko": "녹화 중지",
+    "ja": "録画を停止",
+    "zh-Hans": "停止录制"
+  },
+  "This item is no longer available.": {
+    "es": "Este elemento ya no está disponible.",
+    "ko": "이 항목을 더 이상 사용할 수 없어요.",
+    "ja": "この項目は利用できなくなりました。",
+    "zh-Hans": "此项目已不可用。"
+  },
+  "Unsaved photo": {
+    "es": "Foto sin guardar",
+    "ko": "저장하지 않은 사진",
+    "ja": "未保存の写真",
+    "zh-Hans": "未保存的照片"
+  },
+  "Use my photo": {
+    "es": "Usar mi foto",
+    "ko": "내 사진 사용",
+    "ja": "自分の写真を使う",
+    "zh-Hans": "使用我的照片"
+  },
+  "Video": {
+    "es": "Vídeo",
+    "ko": "동영상",
+    "ja": "動画",
+    "zh-Hans": "视频"
+  },
+  "Video saved to Gallery.": {
+    "es": "Vídeo guardado en la galería.",
+    "ko": "동영상을 갤러리에 저장했어요.",
+    "ja": "動画をギャラリーに保存しました。",
+    "zh-Hans": "视频已保存到图库。"
+  },
+  "Videos": {
+    "es": "Vídeos",
+    "ko": "동영상",
+    "ja": "動画",
+    "zh-Hans": "视频"
+  },
+  "Zoom": {
+    "es": "Zoom",
+    "ko": "확대/축소",
+    "ja": "ズーム",
+    "zh-Hans": "缩放"
+  },
+  "Zoom in": {
+    "es": "Acercar",
+    "ko": "확대",
+    "ja": "拡大",
+    "zh-Hans": "放大"
+  },
+  "Zoom out": {
+    "es": "Alejar",
+    "ko": "축소",
+    "ja": "縮小",
+    "zh-Hans": "缩小"
+  },
   "First, verify your developer account and link the account you use in Meta AI under Team → Members.": {
     "es": "Primero verifica tu cuenta de desarrollador y vincula la cuenta que usas en Meta AI en Equipo → Miembros.",
     "ko": "먼저 개발자 계정을 인증하고 팀 → 멤버에서 Meta AI에 사용하는 계정을 연결하세요.",

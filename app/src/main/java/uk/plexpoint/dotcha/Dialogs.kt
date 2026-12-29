@@ -63,7 +63,9 @@ fun Dialogs(m: Dotcha) {
         AlertDialog(onDismissRequest = close, title = { Label(tr("One voice request"), size = 20, weight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Label(tr("Say “Check with my glasses” within 7 seconds. Immediate send shares one photo and your words with %@ in ChatGPT. Dot still receives call audio.", dot))
+                    Label(if (Language.locale.language == "en")
+                        "Say " + voiceExample() + " within 7 seconds. Immediate send shares one photo with " + dot + " in ChatGPT. Dot still receives call audio."
+                        else tr("Say “Check with my glasses” within 7 seconds. Immediate send shares one photo and your words with %@ in ChatGPT. Dot still receives call audio.", dot))
                     Action(tr("Review first"), Modifier.fillMaxWidth(), compact = true) { close(); m.vision.voiceOnce(false) }
                     Action(tr("Send this shot immediately"), Modifier.fillMaxWidth(), primary = false, compact = true) {
                         close(); m.vision.voiceOnce(true)
@@ -72,12 +74,19 @@ fun Dialogs(m: Dotcha) {
             }, confirmButton = { TextButton(onClick = close) { Label(tr("Cancel")) } })
         return
     }
+    val english = Language.locale.language == "en"
+    val instructions = "“Capture” or “Check with my glasses” sends one photo to $dot in ChatGPT, even while locked. " +
+        "For “What am I looking at?”, wait for the tone and say “Take a photo”. Anyone nearby could trigger this."
     val (title, message, confirm) = when (dialog) {
         Dialog.HandsFree -> Triple(tr("Enable hands-free for this call"),
-            tr("Even while locked, “Check with my glasses” sends one photo and your words to %@ in ChatGPT. After “What is this?”, say “Take a photo” at the tone. Others can trigger it. Dot still hears the call. Muting or ending the call stops hands-free.", dot),
+            if (english) instructions + "\n\n$dot still hears the call. Muting or ending the call stops hands-free."
+            else tr("Even while locked, “Check with my glasses” sends one photo and your words to %@ in ChatGPT. After “What is this?”, say “Take a photo” at the tone. Others can trigger it. Dot still hears the call. Muting or ending the call stops hands-free.", dot),
             tr("Allow while locked"))
         Dialog.AutoHandsFree -> Triple(tr("Auto-start hands-free on remote calls"),
-            tr("Double-tap %@ or use Next Track to call %@. Even while locked, “Check with my glasses” sends one photo and your words. For “What is this?” confirm with “Take a photo”. Nearby voices can trigger this. Permission persists for these glasses and this conversation when you put them back on or reopen the app. Turn off the remote, mute the remote call or turn off hands-free to revoke it.",
+            if (english) "Double-tap your glasses or use Next Track to call $dot. $instructions\n\n" +
+                "This stays on for these glasses and this conversation when you reconnect. " +
+                "Turn off the remote, mute the remote call or turn off hands-free to revoke access."
+            else tr("Double-tap %@ or use Next Track to call %@. Even while locked, “Check with my glasses” sends one photo and your words. For “What is this?” confirm with “Take a photo”. Nearby voices can trigger this. Permission persists for these glasses and this conversation when you put them back on or reopen the app. Turn off the remote, mute the remote call or turn off hands-free to revoke it.",
                 m.glasses.info.name.ifBlank { tr("Glasses") }, dot), tr("Always allow for these glasses and Dot"))
         Dialog.Disconnect -> Triple(tr("Disconnect"),
             tr("This clears your ChatGPT sign-in, Dot selection and pending call records from this app."), tr("Disconnect"))

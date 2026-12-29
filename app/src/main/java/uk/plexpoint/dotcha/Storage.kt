@@ -73,7 +73,11 @@ class Storage(context: Context) {
             size = if (getBoolean("economy", false)) UploadSize.Economy else UploadSize.Standard,
             volume = getInt("volume", 1), quiet = getBoolean("quiet", false), hints = getBoolean("hints", false),
             mode = if (getBoolean("full", false)) CaptureMode.Full else CaptureMode.Preview,
-            autoConnect = getBoolean("autoConnect", true)
+            autoConnect = getBoolean("autoConnect", true),
+            videoSize = VideoSize.entries.find { it.name == getString("videoSize", null) } ?: VideoSize.High,
+            frameRate = getInt("frameRate", 24),
+            still = StillSize.entries.find { it.name == getString("stillSize", null) } ?: StillSize.Full,
+            sound = getBoolean("videoSound", true)
         ).normalized()
     }
     fun writeOptions(o: Options) {
@@ -84,6 +88,8 @@ class Storage(context: Context) {
             .putBoolean("economy", o.size == UploadSize.Economy).putInt("volume", o.volume)
             .putBoolean("quiet", o.quiet).putBoolean("hints", o.hints)
             .putBoolean("full", o.mode == CaptureMode.Full).putBoolean("autoConnect", o.autoConnect)
+            .putString("videoSize", o.videoSize.name).putInt("frameRate", o.frameRate)
+            .putString("stillSize", o.still.name).putBoolean("videoSound", o.sound)
         }
     }
 

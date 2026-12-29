@@ -2,14 +2,17 @@ package uk.plexpoint.dotcha
 
 import android.Manifest
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import androidx.core.net.toUri
 import android.provider.Settings
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.net.toUri
+import com.meta.wearable.dat.camera.photo.types.PhotoResolution
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -19,6 +22,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.withContext
 
 /** Only the debug source set and tests supply an implementation. */
 interface Simulation {
@@ -32,10 +36,18 @@ interface Simulation {
 class Dotcha(val app: DotchaApp) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val storage = Storage(app)
+    internal val pictures = DotPictures(app, scope)
+    private var pictureOrigin: Sheet? = null
     var options by mutableStateOf(storage.readOptions())
         private set
     var page by mutableStateOf(Page.Home)
-    var sheet by mutableStateOf<Sheet?>(null)
+    private var activeSheet by mutableStateOf<Sheet?>(null)
+    var sheet: Sheet?
+        get() = activeSheet
+        set(value) {
+            if ((activeSheet == Sheet.Picture) != (value == Sheet.Picture)) pictures.resetEditor()
+            activeSheet = value
+        }
     var dialog by mutableStateOf<Dialog?>(null)
     var notice by mutableStateOf<String?>(null)
     var problem by mutableStateOf<String?>(null)
@@ -75,7 +87,13 @@ class Dotcha(val app: DotchaApp) {
     val glasses: MetaGlasses = MetaGlasses(app, scope, { glassesChanged() }, ::report, ::registrationFailed)
     var registrationIssue by mutableStateOf<String?>(null)
         private set
-    val camera: MetaCamera = MetaCamera(app, scope, glasses, { vision.shutter() }, { cameraFailed(it) })
+    internal val clips = ClipRecorder(app, scope) { uri ->
+        notice = tr(if (uri != null) "Video saved to Gallery." else "Couldn’t save video. Check storage and try again.")
+        if (uri != null) galleryRevision++
+        remote.reconcile()
+    }
+    val camera: MetaCamera = MetaCamera(app, scope, glasses, { vision.shutter() }, { cameraFailed(it) },
+        clips::offer, clips::stop)
     val reminders = StandbyNotice(app, storage)
     val remote: Remote = Remote(this)
     val vision: VisualQuestions = VisualQuestions(this)
@@ -87,7 +105,21 @@ class Dotcha(val app: DotchaApp) {
     val registered get() = simulated || glasses.registered
     val cameraReady get() = simulated && mockReady || camera.phase == CameraPhase.Ready
     val cameraMode get() = options.mode
-    val standalone get() = page == Page.Camera || page == Page.SavedPhoto
+    val standalone get() = page == Page.Camera || page == Page.SavedPhoto && reviewOrigin == Page.Camera
+    var galleryRevision by mutableIntStateOf(0)
+        private set
+    var galleryItem by mutableStateOf<GalleryItem?>(null)
+        private set
+    var takingPhoto by mutableStateOf(false)
+        private set
+    var shutterPreview by mutableStateOf<Bitmap?>(null)
+        private set
+    var rotating by mutableStateOf(false)
+        private set
+    var videoPermissionPending by mutableStateOf(false)
+        private set
+    private var videoPermission: Job? = null
+    private var cameraEpoch = 0L
     var mockReady by mutableStateOf(false)
         private set
     var mockFrame by mutableStateOf<Shot?>(null)
@@ -152,17 +184,21 @@ class Dotcha(val app: DotchaApp) {
         resumeJob?.cancel()
         vision.background()
         call.background()
-        if (standalone && !cameraPending) stopCamera()
+        if (standalone) stopCamera()
         if (!call.busy && !serviceRequested) ticker?.cancel()
     }
 
     fun taskRemoved() {
-        if (!simulated && remote.armed && options.remote) reminders.show(ended = true)
+        // Swiping the activity away is distinct from Stop in Android's Active apps.
+        // The application owns the WebView, call and media session. Keep the service
+        // that was started while visible, including while waiting for Bluetooth.
+        // Never replay a launcher shortcut when the next activity attaches.
         shortcut = null
-        suppressService = true
-        remote.deactivate(false)
-        if (call.busy) call.end("System ended call")
-        stopService()
+        shortcutEnd = 0L
+        if (!visible) {
+            sheet = null
+            dialog = null
+        }
     }
 
     private fun startTicker() {
@@ -196,8 +232,8 @@ class Dotcha(val app: DotchaApp) {
         serviceRequested = false
         if (call.busy) call.end("Couldn’t set up call audio.")
         else {
-            if (!visible && options.remote && storage.knownPair != null) reminders.show(ended = false)
-            notice = tr("Keep the app in the background to call from your glasses while your phone is locked.")
+            if (!visible && options.remote && storage.knownPair != null) reminders.show()
+            notice = tr("Open Dotcha to restart glasses standby.")
         }
     }
 
@@ -384,7 +420,7 @@ class Dotcha(val app: DotchaApp) {
     }
 
     private fun pageLost() {
-        if (!visible && options.remote && storage.knownPair != null && !simulated) reminders.show(ended = false)
+        if (!visible && options.remote && storage.knownPair != null && !simulated) reminders.show()
         if (call.busy) call.end("Reopen ChatGPT.")
         remote.deactivate(false)
         notice = tr("Reopen ChatGPT.")
@@ -416,7 +452,7 @@ class Dotcha(val app: DotchaApp) {
 
     fun dial(trigger: Trigger = Trigger.App, required: Binding? = null) {
         val selected = dot ?: return
-        if (call.busy || loading || restoring || standalone || cameraPending || glasses.registering ||
+        if (call.busy || loading || restoring || standalone || cameraPending || glasses.registering || clips.busy ||
             permissionJob?.isActive == true || (!visible && trigger != Trigger.Remote)) return
         if (browser.needsLogin) { if (visible) openLogin(); return }
         if (trigger == Trigger.Remote && (!remote.armed || required == null || !serviceActive || !audio.permitted)) return
@@ -450,7 +486,7 @@ class Dotcha(val app: DotchaApp) {
             latest = null
         }
         if (call.busy) call.validate()
-        if (standalone && !cameraPending && (!glasses.info.available || !glasses.registered)) stopCamera()
+        if (standalone && !cameraPending && !camera.matchesSelection()) stopCamera()
         registrationCompleted()
         remote.reconcile()
     }
@@ -518,60 +554,153 @@ class Dotcha(val app: DotchaApp) {
     }
 
     fun connectCamera() {
-        if (call.busy || cameraPending || loading || restoring) return
+        if (call.busy || cameraPending || loading || restoring || clips.busy) return
         if (!registered) { requestRegistration(); return }
         cameraJob?.cancel()
         cameraJob = scope.launch {
             cameraPending = true
             notice = null
-            remote.deactivate(false)
+            remote.reconcile()
             try {
                 if (!cameraAccess()) throw Failure("Allow glasses camera access in Meta AI.")
                 if (!visible) return@launch
                 page = Page.Camera
+                cameraEpoch++
                 cameraPending = false
                 val simulation = simulation
                 if (simulation != null) {
                     mockFrame = simulation.shot()
                     mockReady = true
-                } else camera.open(cameraMode, true, glasses.info.id)
+                } else camera.open(cameraMode, true, glasses.info.id, options = options)
             } catch (c: CancellationException) { throw c }
             catch (e: Exception) { cameraFailed(tr((e as? Failure)?.reason ?: "Reconnect the camera.")) }
-            finally { cameraPending = false }
+            finally {
+                cameraPending = false
+                remote.reconcile()
+            }
+        }
+    }
+
+    fun changeCameraOptions(next: Options) {
+        if (clips.busy || videoPermissionPending || takingPhoto || rotating || cameraPending) return
+        val reconnect = next.videoSize != options.videoSize || next.frameRate != options.frameRate
+        edit(next)
+        if (reconnect && page == Page.Camera && cameraMode == CaptureMode.Preview) resumePreview()
+    }
+
+    private fun resumePreview() {
+        if (simulated || page != Page.Camera || !visible) return
+        val device = glasses.info.id
+        cameraJob?.cancel()
+        camera.releaseAll()
+        cameraJob = scope.launch {
+            try { camera.open(cameraMode, true, device, options = options) }
+            catch (c: CancellationException) { throw c }
+            catch (e: Exception) { cameraFailed(tr((e as? Failure)?.reason ?: "Reconnect the camera.")) }
+        }
+    }
+
+    fun toggleRecording() {
+        if (clips.busy) { clips.stop(); return }
+        if (page != Page.Camera || !visible || !cameraReady || cameraMode != CaptureMode.Preview ||
+            takingPhoto || videoPermissionPending || simulated || call.busy) return
+        val token = cameraEpoch
+        val device = glasses.info.id
+        videoPermission = scope.launch {
+            videoPermissionPending = true
+            try {
+                if (options.sound && !audio.permitted && activity?.ask(Manifest.permission.RECORD_AUDIO) != true) {
+                    notice = tr("Allow microphone access or turn off Record sound.")
+                    return@launch
+                }
+                if (cameraEpoch != token || !visible || page != Page.Camera || !cameraReady ||
+                    !camera.matchesSelection() || device != glasses.info.id || !registered || call.busy) return@launch
+                val (w, h) = camera.frameSize ?: return@launch
+                notice = null
+                clips.start(w, h, options)
+            } finally { videoPermissionPending = false }
         }
     }
 
     fun takeLocalPhoto() {
-        if (page != Page.Camera || !cameraReady || cameraJob?.isActive == true) return
+        if (page != Page.Camera || !cameraReady || cameraJob?.isActive == true || clips.busy ||
+            videoPermissionPending || takingPhoto || !visible) return
+        val device = glasses.info.id
+        val size = options.still
+        val full = size != StillSize.Snapshot || cameraMode == CaptureMode.Full
+        val start = nowMs()
+        val reference = camera.frame
         cameraJob = scope.launch {
+            takingPhoto = true
+            notice = null
             try {
-                val shot = simulation?.shot() ?: camera.capture(glasses.info.id)
+                val shot = simulation?.shot() ?: run {
+                    if (full && cameraMode == CaptureMode.Preview) {
+                        // DAT's stream and high-resolution Photo are mutually exclusive.
+                        // Freeze the last preview while the still is being transferred.
+                        shutterPreview = reference
+                        camera.releasePreview()
+                        camera.open(CaptureMode.Full, true, device, options = options)
+                    }
+                    val resolution = when (size) {
+                        StillSize.Medium -> PhotoResolution.MEDIUM
+                        StillSize.Large -> PhotoResolution.LARGE
+                        else -> PhotoResolution.FULL
+                    }
+                    camera.capture(device, resolution, reference).copy(elapsed = nowMs() - start)
+                }
                 if (!visible || page != Page.Camera) return@launch
                 latest = shot
                 saved = false
-                metrics.capture(CameraMetric(cameraMode, shot.elapsed, network(), shot.original.size))
+                if (full && !simulated) camera.releasePreview()
+                metrics.capture(CameraMetric(if (full) CaptureMode.Full else cameraMode, shot.elapsed, network(), shot.original.size))
                 reviewLatest()
             } catch (c: CancellationException) { throw c }
             catch (e: Exception) {
                 metrics.capture(CameraMetric(cameraMode, null, network(), 0))
                 cameraFailed(tr((e as? Failure)?.reason ?: "Capture failed. Check that you’re wearing the glasses."))
+            } finally {
+                shutterPreview = null
+                takingPhoto = false
             }
         }
     }
 
     fun reviewLatest() {
-        if (latest == null || call.busy || page == Page.SavedPhoto) return
+        if (latest == null || call.busy || page == Page.SavedPhoto || clips.busy) return
         reviewOrigin = page
         page = Page.SavedPhoto
     }
 
+    fun rotateLatest() {
+        val shot = latest ?: return
+        if (rotating || saving || saved || page != Page.SavedPhoto) return
+        rotating = true
+        scope.launch {
+            try {
+                val next = withContext(Dispatchers.Default) { Imaging.rotate(shot) }
+                if (latest === shot) latest = next
+            } catch (c: CancellationException) { throw c }
+            catch (_: Exception) { report(tr("Couldn’t open the photo. Take another one.")) }
+            finally { rotating = false }
+        }
+    }
+
+    fun gallery(item: GalleryItem? = null) {
+        if (clips.busy || call.busy || cameraPending || takingPhoto || videoPermissionPending) return
+        if (standalone) stopCamera()
+        galleryItem = item
+        page = Page.Gallery
+    }
+
     fun savePhoto() {
         val shot = latest ?: return
-        if (saving || saved) return
+        if (saving || saved || rotating) return
         saving = true
         scope.launch {
             try {
                 Imaging.save(app, shot)
+                galleryRevision++
                 if (latest === shot) saved = true
             } catch (_: Exception) { report(tr("Couldn’t save. Check available storage.")) }
             finally { saving = false }
@@ -586,7 +715,13 @@ class Dotcha(val app: DotchaApp) {
     }
 
     fun stopCamera() {
+        cameraEpoch++
+        videoPermission?.cancel()
+        videoPermissionPending = false
+        clips.stop()
         cameraJob?.cancel()
+        takingPhoto = false
+        shutterPreview = null
         cameraPending = false
         camera.releaseAll()
         mockFrame = null
@@ -595,10 +730,17 @@ class Dotcha(val app: DotchaApp) {
         remote.reconcile()
     }
 
+    fun openPicture() {
+        if (call.busy || standalone || cameraPending || page != Page.Home) return
+        pictureOrigin = sheet
+        sheet = Sheet.Picture
+    }
+
     fun back() {
         when {
             problem != null -> problem = null
             dialog != null -> dialog = null
+            sheet == Sheet.Picture -> sheet = pictureOrigin
             sheet == Sheet.Guide || sheet == Sheet.Tones || sheet == Sheet.Recovery || sheet == Sheet.Updates -> sheet = Sheet.Settings
             sheet != null -> sheet = null
             page == Page.Login -> {
@@ -608,7 +750,11 @@ class Dotcha(val app: DotchaApp) {
             page == Page.Choose -> cancelLogin()
             page == Page.Options -> page = Page.Home
             page == Page.Camera -> stopCamera()
-            page == Page.SavedPhoto -> page = reviewOrigin
+            page == Page.SavedPhoto -> {
+                page = reviewOrigin
+                if (page == Page.Camera && camera.phase == CameraPhase.Idle) resumePreview()
+            }
+            page == Page.Gallery -> if (galleryItem != null) galleryItem = null else page = Page.Home
             page == Page.Call -> activity?.moveTaskToBack(true)
             restoring -> cancelLogin()
         }

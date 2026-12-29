@@ -19,7 +19,7 @@ class StandbyNotice(private val app: Context, private val storage: Storage) {
         runCatching { manager.cancel(id) }
     }
 
-    fun show(ended: Boolean, time: Long = System.currentTimeMillis()): Boolean {
+    fun show(time: Long = System.currentTimeMillis()): Boolean {
         if (app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             return false
         val last = storage.lastRecoveryNotice
@@ -29,8 +29,7 @@ class StandbyNotice(private val app: Context, private val storage: Storage) {
             manager.createNotificationChannel(NotificationChannel(channel, tr("Remote recovery"),
                 NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
             if (manager.getNotificationChannel(channel)?.importance == NotificationManager.IMPORTANCE_NONE) return false
-            val message = tr(if (ended) "Glasses remote standby ended. Reopen the app and keep it in the background."
-                else "Couldn’t restore the glasses remote. Open the app to check the connection.")
+            val message = tr("Couldn’t restore the glasses remote. Open the app to check the connection.")
             val home = PendingIntent.getActivity(app, id, Intent(app, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)

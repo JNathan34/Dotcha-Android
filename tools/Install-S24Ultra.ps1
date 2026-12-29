@@ -9,7 +9,7 @@ $ErrorActionPreference = 'Stop'
 if (!$Sdk) { $Sdk = Join-Path $env:LOCALAPPDATA 'Android\Sdk' }
 if (!$env:JAVA_HOME) { $env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr' }
 if (!$Apk) {
-    $name = 'Dotcha-1.0.4-S24-Ultra.apk'
+    $name = 'Dotcha-1.0.5-S24-Ultra.apk'
     $Apk = Join-Path $PSScriptRoot $name
     if (!(Test-Path -LiteralPath $Apk)) { $Apk = Join-Path $PSScriptRoot "..\dist\$name" }
 }

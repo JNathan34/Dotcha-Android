@@ -40,6 +40,75 @@ class ScreensTest {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
         ui.waitForIdle()
     }
+
+    @Test fun swipingAwayDuringACallKeepsAudioButDiscardsAnUnsentReview() {
+        signedIn()
+        tap("dotVoice")
+        tap("takePhoto")
+        assertNotNull(model.vision.photo)
+        val token = model.call.callToken
+        ui.runOnIdle {
+            model.background()
+            model.taskRemoved()
+            assertNull(model.vision.photo)
+            assertTrue(model.vision.question.isEmpty())
+            assertTrue(model.call.live)
+            assertEquals(token, model.call.callToken)
+            model.foreground(ui.activity)
+            assertTrue(model.call.live)
+        }
+        tap("hangup")
+        assertFalse(model.call.busy)
+        assertTrue(model.remote.armed)
+    }
+
+    @Test fun flingingSettingsStopsAtTheSameFooterAndKeepsRoundSwitches() {
+        signedIn()
+        tap("preferences")
+        val list = ui.onNodeWithTag("sheetScroll")
+        val header = ui.onNodeWithTag("sheetHeader")
+        val version = ui.onNodeWithTag("settingsVersion")
+        val top = header.fetchSemanticsNode().boundsInRoot
+        val thumb = ui.onAllNodesWithTag("switchThumb", useUnmergedTree = true)
+            .filterToOne(hasAnyAncestor(hasTestTag("quick")))
+        ui.onNodeWithTag("quick").performScrollTo().assertIsOff()
+        val left = thumb.fetchSemanticsNode().boundsInRoot
+        assertEquals(left.width, left.height, 1f)
+        tap("quick")
+        ui.onNodeWithTag("quick").assertIsOn()
+        val right = thumb.fetchSemanticsNode().boundsInRoot
+        assertEquals(left.width, right.width, 1f)
+        assertTrue(right.left > left.left)
+        version.performScrollTo()
+        list.performTouchInput { swipeUp() }
+        ui.waitForIdle()
+        val bottom = version.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        repeat(5) {
+            list.performTouchInput { swipeUp() }
+            advance(520)
+            assertEquals(top, header.fetchSemanticsNode().boundsInRoot)
+            assertEquals(bottom, version.assertIsDisplayed().fetchSemanticsNode().boundsInRoot)
+        }
+        ui.onNodeWithTag("shortHints").performScrollTo().performClick()
+        ui.onNodeWithTag("shortHints").assertIsOn()
+        ui.onNodeWithText("Done").performClick()
+        tap("callOptions")
+        ui.onNodeWithText("Once ready, Dotcha", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun continuousStandbyCanBeChangedWithoutStartingACallOrUsingAGesture() {
+        signedIn()
+        tap("callOptions")
+        ui.onNodeWithTag("continuous").assertIsOn().performClick().assertIsOff()
+        ui.onNodeWithContentDescription("Close").performClick()
+        ui.onNodeWithText("One call").assertIsDisplayed()
+        assertTrue(model.remote.armed)
+        assertFalse(model.call.busy)
+        tap("callOptions")
+        ui.onNodeWithTag("continuous").performClick().assertIsOn()
+        assertTrue(model.remote.armed && model.options.continuous)
+        assertFalse(model.call.busy)
+    }
     private fun capture(name: String) {
         ui.waitForIdle()
         val bitmap = ui.onRoot().captureToImage().asAndroidBitmap()
@@ -137,7 +206,7 @@ class ScreensTest {
     @Test fun highResolutionHasNoPreviewAndCanBeStopped() {
         simulate()
         tap("captureMode")
-        ui.onNodeWithText("High resolution").performClick()
+        ui.onNodeWithText("Photo only").performClick()
         tap("start")
         assertEquals(CaptureMode.Full, model.cameraMode)
         ui.onNodeWithText("Get one photo from the glasses without a preview.").assertIsDisplayed()
@@ -354,6 +423,60 @@ class ScreensTest {
         capture("01-first-install")
     }
 
+    @Test fun choosePictureFromHomeCancelFromSettingsThenRestoreTheOriginal() {
+        signedIn()
+        tap("avatar")
+        ui.onNodeWithTag("pictureEditor").assertIsDisplayed()
+        ui.waitUntil(5000) { !model.pictures.busy }
+        ui.onNodeWithContentDescription("Sky").performClick()
+        ui.onNodeWithContentDescription("Sky").assertIsSelected()
+        val bitmap = ui.onNodeWithTag("pictureEditor").captureToImage().asAndroidBitmap()
+        val file = File("build/screens/28-picture.png")
+        file.parentFile?.mkdirs()
+        file.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+        ui.onNodeWithText("Save").performClick()
+        ui.waitUntil(5000) { !model.pictures.busy && model.sheet == null }
+        assertEquals(DotTint.Sky, model.pictures.current.tint)
+        assertEquals(DotTint.Sky, PictureFile(model.app).read().tint)
+        tap("preferences")
+        tap("pictureSettings")
+        ui.onNodeWithContentDescription("Peach").performClick()
+        ui.onNodeWithContentDescription("Close").performClick()
+        assertEquals(Sheet.Settings, model.sheet)
+        assertEquals(DotTint.Sky, model.pictures.current.tint)
+        tap("pictureSettings")
+        ui.onNodeWithText("Restore original").performScrollTo().performClick()
+        ui.onNodeWithText("Save").performClick()
+        ui.waitUntil(5000) { model.sheet == Sheet.Settings }
+        assertEquals(DotPicture(), PictureFile(model.app).read())
+        assertTrue(model.remote.armed)
+    }
+
+    @Test fun customPictureAdjustmentSurvivesActivityRecreationAndCancelDoesNotKeepDraft() {
+        signedIn()
+        tap("avatar")
+        ui.waitUntil(5000) { !model.pictures.busy }
+        val photo = DotPicture(photo = simulationForDebug().shot().preview)
+        ui.runOnIdle {
+            model.pictures.edit.selection.value = photo
+            model.pictures.edit.custom.value = photo
+        }
+        ui.onNodeWithContentDescription("Zoom in").performScrollTo().performClick()
+        ui.onNodeWithContentDescription("Move up").performScrollTo().performClick()
+        val adjusted = model.pictures.edit.selection.value
+        assertTrue(adjusted.crop.zoom > 1f && adjusted.crop.y != .5f)
+        ui.activityRule.scenario.recreate()
+        ui.waitForIdle()
+        ui.onNodeWithTag("pictureCrop").assertIsDisplayed()
+        assertEquals(adjusted, model.pictures.edit.selection.value)
+        ui.onNodeWithContentDescription("Reset crop").performScrollTo().performClick()
+        assertEquals(PictureCrop(), model.pictures.edit.selection.value.crop)
+        ui.onNodeWithContentDescription("Close").performClick()
+        assertNull(model.pictures.edit.custom.value)
+        assertEquals(DotPicture(), model.pictures.current)
+        assertNull(model.latest)
+    }
+
     @Test fun signInSelectOptionsAndCall() {
         simulate()
         capture("02-sign-in")
@@ -362,6 +485,7 @@ class ScreensTest {
         capture("03-choose-dot")
         tap("dot0")
         capture("04-home")
+        ui.onNodeWithText("Call options").assertIsDisplayed()
         assertFalse(model.call.busy)
         tap("callOptions")
         capture("05-ready")
@@ -384,6 +508,124 @@ class ScreensTest {
         ui.onNodeWithTag("options").assertIsDisplayed()
         assertEquals(1, model.metrics.calls.size)
         assertFalse(model.call.busy)
+    }
+
+    @Test fun changeBothCameraQualitiesRotateAndReviewFromGalleryWithoutAHomeThumbnail() {
+        simulate()
+        assertEquals(VideoSize.High, model.options.videoSize)
+        assertEquals(StillSize.Full, model.options.still)
+        tap("preferences")
+        ui.onNodeWithTag("videoSize").performScrollTo().performClick()
+        ui.onNodeWithText("504 × 896").performClick()
+        ui.onNodeWithText("Done").performClick()
+        tap("start")
+        ui.onNodeWithText("504p · 24 fps").assertIsDisplayed()
+        tap("videoSize")
+        ui.onNodeWithText("30 fps").performClick()
+        tap("stillSize")
+        ui.onNodeWithText("Quick shot").performClick()
+        ui.onNodeWithTag("videoSound").assertIsOn().performClick().assertIsOff()
+        ui.runOnIdle {
+            assertEquals(VideoSize.Medium, model.options.videoSize)
+            assertEquals(StillSize.Snapshot, model.options.still)
+            assertEquals(30, model.options.frameRate)
+            assertFalse(model.options.sound)
+        }
+        ui.onNodeWithTag("record").assertExists().assertIsNotEnabled()
+        tap("shutter")
+        val first = checkNotNull(model.latest)
+        tap("rotatePhoto")
+        ui.waitUntil(10000) { !model.rotating }
+        assertEquals(first.width, model.latest?.height)
+        assertEquals(first.height, model.latest?.width)
+        ui.onNodeWithContentDescription("Close").performClick()
+        tap("cameraGallery")
+        ui.onNodeWithTag("galleryScreen").assertIsDisplayed()
+        ui.onNodeWithTag("unsavedPhoto").assertIsDisplayed()
+        ui.onNodeWithText("Videos").performClick()
+        ui.onNodeWithTag("unsavedPhoto").assertDoesNotExist()
+        ui.onNodeWithText("Photos").performClick()
+        tap("unsavedPhoto")
+        ui.onNodeWithTag("photoReview").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Close").performClick()
+        ui.onNodeWithTag("galleryScreen").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Close").performClick()
+        ui.onNodeWithTag("home").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Received photo").assertDoesNotExist()
+        tap("gallery")
+        ui.onNodeWithTag("unsavedPhoto").assertIsDisplayed()
+        ui.waitUntil(5000) { ui.onAllNodesWithText("Photos you save and videos you record in Dotcha appear here.").fetchSemanticsNodes().isNotEmpty() }
+        capture("29-gallery")
+    }
+
+    @Test @Config(qualifiers = "en-rGB-w832dp-h384dp-land-420dpi")
+    fun cameraLandscapeHasIndependentScrollableControls() {
+        simulate()
+        ui.onNodeWithTag("start").performScrollTo().performClick()
+        ui.onNodeWithTag("finder").assertIsDisplayed()
+        ui.onNodeWithTag("videoSize").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("shutter").performScrollTo().assertIsDisplayed()
+        capture("30-camera-landscape")
+        tap("shutter")
+        ui.onNodeWithTag("save").assertIsDisplayed()
+    }
+
+    @Test @Config(qualifiers = "en-rGB-w320dp-h640dp-320dpi")
+    fun narrowCameraPreservesAllControlsAndDoesNotOverlapButtons() {
+        simulate()
+        ui.onNodeWithTag("start").performScrollTo().performClick()
+        ui.onNodeWithTag("stillSize").performScrollTo().assertIsDisplayed()
+        val record = ui.onNodeWithTag("record").performScrollTo().assertIsDisplayed()
+        val shutter = ui.onNodeWithTag("shutter").assertIsDisplayed()
+        val mic = ui.onNodeWithTag("videoSound").assertIsDisplayed()
+        assertTrue(mic.fetchSemanticsNode().boundsInRoot.right <= shutter.fetchSemanticsNode().boundsInRoot.left)
+        assertTrue(shutter.fetchSemanticsNode().boundsInRoot.right <= record.fetchSemanticsNode().boundsInRoot.left)
+        capture("31-camera-narrow")
+    }
+
+    @Test @Config(qualifiers = "en-rGB-w375dp-h810dp-320dpi")
+    fun extraLargeTextAndDisabledAnimationsKeepControlsReachable() {
+        val content = ui.activity.contentResolver
+        val animations = android.provider.Settings.Global.ANIMATOR_DURATION_SCALE
+        val previous = android.provider.Settings.Global.getFloat(content, animations, 1f)
+        val scale = org.robolectric.RuntimeEnvironment.getFontScale()
+        try {
+            android.provider.Settings.Global.putFloat(content, animations, 0f)
+            org.robolectric.RuntimeEnvironment.setFontScale(2f)
+            ui.activityRule.scenario.recreate()
+            simulate()
+            assertEquals(2f, ui.activity.resources.configuration.fontScale, .01f)
+            ui.onNodeWithTag("preferences").performClick()
+            ui.onNodeWithTag("shortHints").performScrollTo().performClick().assertIsOn()
+            ui.onNodeWithTag("settingsVersion").performScrollTo().assertIsDisplayed()
+            ui.onNodeWithText("Done").performClick()
+            ui.onNodeWithTag("start").performScrollTo().performClick()
+            ui.onNodeWithTag("stillSize").performScrollTo().assertIsDisplayed()
+            ui.onNodeWithTag("videoSize").performScrollTo().assertIsDisplayed()
+            ui.onNodeWithTag("shutter").performScrollTo().assertIsDisplayed()
+            capture("32-larger-text")
+            tap("cameraGallery")
+            tap("galleryFilter")
+            ui.onNodeWithText("Videos").performClick()
+            ui.onNodeWithText("Videos").assertIsDisplayed()
+        } finally {
+            org.robolectric.RuntimeEnvironment.setFontScale(scale)
+            android.provider.Settings.Global.putFloat(content, animations, previous)
+        }
+    }
+
+    @Test @Config(qualifiers = "en-rGB-sw720dp-w1200dp-h800dp-land-240dpi")
+    fun largeLandscapeLimitsContentWidthAndKeepsPhotoEditorUsable() {
+        signedIn()
+        ui.onNodeWithTag("gallery").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("avatar").performScrollTo().performClick()
+        ui.onNodeWithContentDescription("Graphite").performScrollTo().performClick()
+        ui.onNodeWithText("Save").performClick()
+        ui.waitUntil(5000) { model.sheet == null }
+        ui.onNodeWithTag("start").performScrollTo().performClick()
+        ui.onNodeWithTag("record").assertIsDisplayed()
+        ui.onNodeWithTag("shutter").assertIsDisplayed()
+        capture("33-wide-camera")
     }
 
     @Test fun standaloneCameraDoesNotRequireAccount() {

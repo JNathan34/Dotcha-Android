@@ -25,16 +25,88 @@ import java.util.Locale
 class AndroidDataTest {
     private val app get() = ApplicationProvider.getApplicationContext<DotchaApp>()
 
+    @Test fun previewCorrectsEitherSensorRotationBeforeReviewSaveAndUpload() {
+        val upright = Bitmap.createBitmap(200, 360, Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(upright)
+        upright.eraseColor(Color.RED)
+        canvas.drawRect(0f, 180f, 200f, 360f, android.graphics.Paint().apply { color = Color.BLUE })
+        val live = Imaging.resized(upright, 90)
+        fun checkTopAndBottom(photo: Bitmap) {
+            assertEquals(200, photo.width)
+            assertEquals(360, photo.height)
+            assertTrue(Color.red(photo.getPixel(75, 36)) > 200)
+            assertTrue(Color.blue(photo.getPixel(75, 324)) > 200)
+        }
+        assertSame(upright, Imaging.matchPreview(upright, live))
+        for (turn in listOf(androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_90,
+                androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_270)) {
+            val raw = Imaging.orient(upright, turn)
+            val wire = ByteArrayOutputStream().also { raw.compress(Bitmap.CompressFormat.JPEG, 97, it) }.toByteArray()
+            for (shot in listOf(Imaging.fromBitmap(raw, nowMs(), reference = live), Imaging.fromBytes(wire, nowMs(), live))) {
+                assertEquals(200 to 360, shot.width to shot.height)
+                checkTopAndBottom(shot.preview)
+                checkTopAndBottom(BitmapFactory.decodeByteArray(shot.original, 0, shot.original.size)!!)
+                val bytes = runBlocking { Imaging.jpeg(shot, UploadSize.Standard) }
+                checkTopAndBottom(BitmapFactory.decodeByteArray(bytes, 0, bytes.size)!!)
+                val once = Imaging.rotate(shot)
+                assertEquals(360 to 200, once.width to once.height)
+                checkTopAndBottom(Imaging.rotate(Imaging.rotate(Imaging.rotate(once))).preview)
+            }
+        }
+    }
+
+    @Test fun exifPortraitAndSensorLandscapeYieldOneUprightPhoto() {
+        val image = Bitmap.createBitmap(480, 270, Bitmap.Config.ARGB_8888)
+        image.eraseColor(Color.RED)
+        android.graphics.Canvas(image).drawRect(240f, 0f, 480f, 270f, android.graphics.Paint().apply { color = Color.BLUE })
+        val file = java.io.File(app.cacheDir, "sensor-with-rotation.jpg")
+        file.outputStream().use { assertTrue(image.compress(Bitmap.CompressFormat.JPEG, 97, it)) }
+        val exif = androidx.exifinterface.media.ExifInterface(file)
+        exif.setAttribute(androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION, "6")
+        exif.saveAttributes()
+        val upright = Imaging.orient(image, 6)
+        fun checkVertical(shot: Shot) {
+            assertEquals(270, shot.preview.width)
+            assertEquals(480, shot.preview.height)
+            assertTrue(Color.red(shot.preview.getPixel(110, 30)) > 225)
+            assertTrue(Color.blue(shot.preview.getPixel(110, 400)) > 225)
+        }
+        val bytes = file.readBytes()
+        val reviewed = Imaging.fromBytes(bytes, nowMs(), upright)
+        checkVertical(reviewed)
+        checkVertical(Imaging.fromBytes(reviewed.original, nowMs()))
+    }
+
+    @Test fun privatePictureKeepsItsCropAfterReloadAndRestoreRemovesThePhoto() {
+        val store = PictureFile(app)
+        assertEquals(DotPicture(), store.read())
+        store.write(DotPicture(DotTint.Rose))
+        assertEquals(DotTint.Rose, PictureFile(app).read().tint)
+        val image = Bitmap.createBitmap(360, 240, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) }
+        val crop = PictureCrop().adjust(360, 240, 2f, -3f, -3f)
+        val picture = DotPicture(photo = image, crop = crop)
+        store.write(picture)
+        val again = PictureFile(app).read()
+        assertEquals(crop, again.crop)
+        assertEquals(Color.RED, requireNotNull(again.photo).getPixel(5, 5))
+        assertEquals(android.graphics.Rect(240, 120, 360, 240), again.crop.bounds(360, 240))
+        val opposite = crop.adjust(360, 240, 20f, 5f, 5f)
+        assertEquals(android.graphics.Rect(0, 0, 60, 60), opposite.bounds(360, 240))
+        store.write(DotPicture())
+        assertEquals(DotPicture(), store.read())
+        assertFalse(app.noBackupFilesDir.resolve("dot-picture").exists())
+    }
+
     @Test fun standbyReminderNeedsConsentAndIsThrottledAcrossLaunches() {
         val store = Storage(app)
         val notice = StandbyNotice(app, store)
         val manager = app.getSystemService(android.app.NotificationManager::class.java)
         val permissions = org.robolectric.Shadows.shadowOf(app)
         permissions.denyPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
-        assertFalse(notice.show(false, 1000L))
+        assertFalse(notice.show(1000L))
         assertEquals(0L, store.lastRecoveryNotice)
         permissions.grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
-        assertTrue(notice.show(true, 1000L))
+        assertTrue(notice.show(1000L))
         val alert = manager.activeNotifications.single().notification
         assertEquals("Dotcha", alert.extras.getCharSequence(android.app.Notification.EXTRA_TITLE))
         assertNull(alert.actions)
@@ -42,8 +114,8 @@ class AndroidDataTest {
         notice.dismiss()
         assertTrue(manager.activeNotifications.isEmpty())
         val relaunched = StandbyNotice(app, Storage(app))
-        assertFalse(relaunched.show(false, 900999L))
-        assertTrue(relaunched.show(false, 901000L))
+        assertFalse(relaunched.show(900999L))
+        assertTrue(relaunched.show(901000L))
         relaunched.dismiss()
         store.forget()
         assertEquals(0L, store.lastRecoveryNotice)
@@ -158,6 +230,27 @@ class AndroidDataTest {
                 }
             }
         } finally { Language.load(app) }
+    }
+
+    @Test fun buffersSurviveAChangeOfResolutionAndDoNotOverwriteThePreviousStill() {
+        val buffers = Imaging.PreviewBuffers()
+        fun frame(width: Int, height: Int, luma: Int): Bitmap {
+            val count = width * height
+            val yuv = ByteArray(count * 3 / 2) { if (it < count) luma.toByte() else 128.toByte() }
+            return requireNotNull(Imaging.preview(ByteBuffer.wrap(yuv), width, height, 896, buffers))
+        }
+        val first = frame(720, 1280, 235)
+        val data = buffers.planes
+        val pixels = buffers.pixels
+        val second = frame(360, 640, 16)
+        assertSame(data, buffers.planes)
+        assertSame(pixels, buffers.pixels)
+        assertEquals(504, first.width)
+        assertEquals(896, first.height)
+        assertEquals(360, second.width)
+        assertEquals(640, second.height)
+        assertEquals(Color.WHITE, first.getPixel(40, 40))
+        assertEquals(Color.BLACK, second.getPixel(40, 40))
     }
 
     @Test fun previewConvertsI420LumaAndChromaWithoutMutatingSource() {

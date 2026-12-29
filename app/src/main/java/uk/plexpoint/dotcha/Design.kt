@@ -9,6 +9,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -86,11 +88,20 @@ fun Note(text: String, modifier: Modifier = Modifier, center: Boolean = false, s
 
 enum class Symbol {
     Glasses, Gear, Camera, Person, Mic, Muted, Call, HangUp, Close, Settings, Check, More, Wave, Ear,
-    Chevron, Back, Mode, External, Photo, Stop, Save, Speaker, Bluetooth, Bars, Retry, Play, Clock, Bolt, Info, Trash
+    Chevron, Back, Mode, External, Photo, Stop, Save, Speaker, Bluetooth, Bars, Retry, Play, Clock, Bolt, Info, Trash,
+    Edit, Minus, Plus, Up, Down, Share, Video, Rotate
 }
 
 // Small single-colour glyphs matching the weight of the original controls. All use a 24pt grid.
 private fun lineFor(symbol: Symbol) = when (symbol) {
+    Symbol.Share -> "M12 15V2M7.5 6.5L12 2L16.5 6.5M7.5 10H5Q3 10 3 12V20Q3 22 5 22H19Q21 22 21 20V12Q21 10 19 10H16.5"
+    Symbol.Video -> "M4 5H13Q15 5 15 7V17Q15 19 13 19H4Q2 19 2 17V7Q2 5 4 5ZM15 10L22 6V18L15 14"
+    Symbol.Rotate -> "M9 3H4V8 M4 3Q20 3 20 14 M4 12H14V22H4Z"
+    Symbol.Edit -> "M4 16L17 3Q18 2 19 3L21 5Q22 6 21 7L8 20L3 21Z M15 5L19 9"
+    Symbol.Minus -> "M5 12H19"
+    Symbol.Plus -> "M5 12H19 M12 5V19"
+    Symbol.Up -> "M5 15L12 8L19 15"
+    Symbol.Down -> "M5 9L12 16L19 9"
     Symbol.Camera -> "M4 6.7H7L8.8 4H15.3L17.2 6.7H20Q22 6.7 22 9V18Q22 20 20 20H4Q2 20 2 18V9Q2 6.7 4 6.7Z M16.2 13A4.2 4.2 0 1 1 7.8 13A4.2 4.2 0 1 1 16.2 13M19.2 9.5h.1"
     Symbol.Person -> "M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12 M19 19C18 13 6 13 5 19"
     Symbol.Gear -> "M10 2H14L14.6 4.9L16.1 5.5L18.6 3.9L21 6.4L19.5 8.9L20.1 10.4L23 11V14L20 14.6L19.3 16.3L20.9 18.5L18.4 21L15.9 19.5L14.4 20.1L13.8 23H10.2L9.6 20.1L8.1 19.5L5.6 21L3.1 18.5L4.7 16.3L4 14.6L1 14V11L3.9 10.4L4.5 8.9L3 6.4L5.4 3.9L7.9 5.5L9.4 4.9Z M15.6 12.5A3.6 3.6 0 1 1 8.4 12.5A3.6 3.6 0 1 1 15.6 12.5"
@@ -154,20 +165,25 @@ fun Glyph(symbol: Symbol, modifier: Modifier = Modifier, size: Dp = 21.dp, tint:
 
 @Composable
 fun Avatar(size: Dp, modifier: Modifier = Modifier) {
+    val picture = LocalPicture.current
+    if (picture.photo != null) {
+        CroppedPicture(picture, modifier.size(size))
+        return
+    }
     val art = painterResource(R.drawable.dot_avatar)
     Box(modifier.size(size)) {
         if (colors.light) {
             Image(art, null, Modifier.fillMaxSize().offset(y = size * .028f).blur(size * .042f).alpha(.075f),
                 colorFilter = ColorFilter.tint(Color.Black))
         }
-        Image(art, null, Modifier.fillMaxSize())
+        Image(art, null, Modifier.fillMaxSize(), colorFilter = remember(picture.tint) { picture.tint.filter() })
     }
 }
 
 @Composable
 fun IconTap(symbol: Symbol, description: String, modifier: Modifier = Modifier, size: Dp = 22.dp,
             tint: Color = colors.ink, enabled: Boolean = true, action: () -> Unit) {
-    Box(modifier.sizeIn(minWidth = 46.dp, minHeight = 46.dp).clip(CircleShape)
+    Box(modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(CircleShape)
         .clickable(enabled, role = Role.Button, onClick = action).semantics { contentDescription = description },
         contentAlignment = Alignment.Center) { Glyph(symbol, size = size, tint = tint.copy(alpha = if (enabled) tint.alpha else .35f)) }
 }
@@ -223,8 +239,8 @@ fun ToggleLine(
     enabled: Boolean = true, subtitle: String = "", badge: String = "", badgeGreen: Boolean = false,
     padding: Dp = 10.dp, changed: (Boolean) -> Unit
 ) {
-    val background by animateColorAsState(if (value) colors.green else if (colors.light) Color(0xffbdbdc2) else Color(0xff49494d))
-    val offset by animateDpAsState(if (value) 23.dp else 2.dp, tween(155))
+    val track by animateColorAsState(if (value) colors.ink else Color(0xff79797f), tween(155))
+    val offset by animateDpAsState(if (value) 21.dp else 3.dp, tween(155))
     val wide = largeText
     Column(modifier.fillMaxWidth().alpha(if (enabled) 1f else .47f)
         .toggleable(value = value, enabled = enabled, role = Role.Switch, onValueChange = changed).heightIn(min = 48.dp).padding(vertical = padding),
@@ -242,8 +258,10 @@ fun ToggleLine(
                     Note(badge, Modifier.padding(start = if (icon == null || wide) 0.dp else 36.dp),
                         tint = if (badgeGreen) colors.ready else colors.detail)
             }
-            Box(Modifier.size(62.dp, 28.dp).clip(CircleShape).background(background)) {
-                Box(Modifier.offset { androidx.compose.ui.unit.IntOffset(offset.roundToPx(), 2.dp.roundToPx()) }.size(37.dp, 24.dp).clip(CircleShape).background(Color.White))
+            Box(Modifier.requiredSize(48.dp, 30.dp).background(track, CircleShape).testTag("switchTrack")) {
+                Box(Modifier.align(Alignment.CenterStart)
+                    .offset { androidx.compose.ui.unit.IntOffset(offset.roundToPx(), 0) }
+                    .requiredSize(24.dp).background(colors.paper, CircleShape).testTag("switchThumb"))
             }
         }
         if (subtitle.isNotEmpty()) Note(subtitle, Modifier.padding(top = 5.dp))
@@ -265,20 +283,22 @@ fun RowAction(title: String, modifier: Modifier = Modifier, symbol: Symbol? = nu
 @Composable
 fun Segment(items: List<String>, selected: Int, modifier: Modifier = Modifier, changed: (Int) -> Unit) {
     if (largeText) {
-        Column(modifier) {
+        Column(modifier.selectableGroup()) {
             items.forEachIndexed { index, item ->
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { changed(index) },
+                Row(Modifier.fillMaxWidth().selectable(selected == index, role = Role.RadioButton) { changed(index) }
+                    .heightIn(min = 48.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Label(item, modifier = Modifier.weight(1f))
                     if (index == selected) Glyph(Symbol.Check)
                 }
             }
         }
-    } else Row(modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
+    } else Row(modifier.fillMaxWidth().selectableGroup().clip(RoundedCornerShape(13.dp))
         .background(colors.ink.copy(alpha = .075f)).padding(3.dp), verticalAlignment = Alignment.CenterVertically) {
         items.forEachIndexed { index, item ->
             Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(if (selected == index) colors.paper else Color.Transparent)
-                .clickable(role = Role.RadioButton) { changed(index) }.heightIn(min = 40.dp).padding(4.dp), contentAlignment = Alignment.Center) {
+                .selectable(selected == index, role = Role.RadioButton) { changed(index) }
+                .heightIn(min = 48.dp).padding(4.dp), contentAlignment = Alignment.Center) {
                 Label(item, size = 13, weight = if (index == selected) FontWeight.SemiBold else FontWeight.Normal, center = true)
             }
         }

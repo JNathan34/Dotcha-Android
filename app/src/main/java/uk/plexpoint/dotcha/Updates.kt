@@ -32,6 +32,7 @@ internal enum class UpdatePhase {
 
 internal fun Dotcha.safeToUpdate(manual: Boolean): Boolean =
     !call.busy && !standalone && !cameraPending && !saving && !loading && !restoring &&
+        !clips.busy && !pictures.busy && !rotating && !takingPhoto &&
         !glasses.registering && camera.phase == CameraPhase.Idle && vision.photo == null &&
         page == Page.Home && (if (manual) visible && sheet == Sheet.Updates
                               else !visible && !serviceRequested && !remote.armed && service == null)

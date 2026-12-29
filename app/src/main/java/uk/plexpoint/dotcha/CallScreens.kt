@@ -63,9 +63,7 @@ fun OptionsScreen(m: Dotcha) {
                 if (m.options.remote) {
                     Row(Modifier.fillMaxWidth().padding(start = if (largeText) 0.dp else 36.dp, bottom = 12.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        val status = if (m.remote.armed)
-                            m.glassesText + tr(if (m.options.continuous) " · Continuous standby" else " · One call")
-                            else tr(m.remote.state.label)
+                        val status = if (m.remote.armed) m.glassesText else tr(m.remote.state.label)
                         Note(status, Modifier.weight(1f), tint = if (m.remote.armed) colors.ready else colors.detail)
                         val left = if (m.options.minutes == 0) tr("No limit") else {
                             m.time
@@ -74,6 +72,10 @@ fun OptionsScreen(m: Dotcha) {
                         Note(left, tint = if (m.remote.armed) colors.ready else colors.detail)
                     }
                     DividerLine()
+                    ToggleLine(tr("Continuous standby"), m.options.continuous, Modifier.testTag("continuous"), Symbol.Clock,
+                        subtitle = if (m.options.hints) "" else tr("Stay ready after a remote call. Turn off for one call only."),
+                        changed = m.remote::setContinuous)
+                    DividerLine()
                     val grant = m.remote.activeGrant()
                     ToggleLine(tr("Auto-start hands-free"), grant, Modifier.testTag("autoHands"),
                         Symbol.Wave, enabled = !m.simulated && (grant || m.remote.armed)) {
@@ -81,7 +83,7 @@ fun OptionsScreen(m: Dotcha) {
                     }
                     if (m.remote.grant != null && !grant) TextAction(tr("Forget auto-start setting")) { m.remote.forgetGrant() }
                     if (!m.options.hints) {
-                        Note(tr("Keep the app in the background to call from your glasses while your phone is locked."))
+                        Note(tr("Once ready, Dotcha stays in Active apps when you swipe it away from Recents."))
                         Spacer(Modifier.height(9.dp))
                     }
                     Note(tr("Double-tap to call. Triple-tap to switch between continuous standby and one call. Next Track in Android media controls also calls."))
@@ -262,8 +264,9 @@ private fun VisualPanel(m: Dotcha, editing: Boolean, onEditing: (Boolean) -> Uni
                         ControlTitle(tr("Hands-free on · Works while locked"), symbol = Symbol.Wave)
                         Note(tr(if (v.listening) "Listening for commands" else "Preparing next request"), center = true, tint = colors.ready)
                         if (!compact) {
-                            Label(tr("“Check with my glasses”"), weight = FontWeight.Medium, center = true)
-                            Note(tr("“What is this?” → tone → “Take a photo”"), center = true)
+                            Label(voiceExample(), weight = FontWeight.Medium, center = true)
+                            Note(if (Language.locale.language == "en") "“What am I looking at?” → tone → “Take a photo”"
+                                else tr("“What is this?” → tone → “Take a photo”"), center = true)
                             Note(tr("Sends one photo and your original question to %@.", d), center = true)
                             Note(tr("Say “Turn off hands-free” to stop"), center = true)
                         }
@@ -280,7 +283,9 @@ private fun VisualPanel(m: Dotcha, editing: Boolean, onEditing: (Boolean) -> Uni
                         Action(tr("Enable hands-free"), button.testTag("enableHands"), Symbol.Glasses, call.canListen && v.canCapture,
                             primary = call.canListen, compact = true, busy = v.arming) { m.dialog = Dialog.HandsFree }
                         if (!call.canListen) Note(tr("Requires registered glasses and Bluetooth call audio."), center = true, size = 15)
-                        else if (!compact) Note(tr("With hands-free on, a voice command can send a photo immediately."), center = true)
+                        else if (!compact) Note(if (Language.locale.language == "en")
+                            "Enable hands-free, wait for three tones, then say “Capture” to send one photo."
+                            else tr("With hands-free on, a voice command can send a photo immediately."), center = true)
                         if (!m.registered) Note(tr("Connect your glasses in Meta AI and enable developer mode."), center = true)
                         else if (!m.simulated && !m.glasses.info.available)
                             Note(tr("Put on the glasses and check Bluetooth and Wi-Fi."), center = true)
@@ -300,7 +305,7 @@ private fun VisualPanel(m: Dotcha, editing: Boolean, onEditing: (Boolean) -> Uni
                     Glyph(Symbol.Wave, size = 26.dp)
                     Label(tr(v.phase.title), size = 17, weight = FontWeight.SemiBold, center = true)
                     if (v.pendingQuestion) Note(tr("Say “Take a photo” within 10 seconds. Say “Cancel” or stay silent to skip."), center = true)
-                    else if (v.phase == PhotoPhase.Listening) Label(tr("“Check with my glasses”"), center = true)
+                    else if (v.phase == PhotoPhase.Listening) Label(voiceExample(), center = true)
                     else {
                         Note(tr("Take one photo with the glasses? Cancels in 10 seconds."), center = true)
                         Action(tr("Take a photo"), button, Symbol.Camera, compact = true) { v.confirmOnce() }

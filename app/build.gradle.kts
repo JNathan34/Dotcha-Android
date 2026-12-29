@@ -18,8 +18,8 @@ android {
         applicationId = "uk.plexpoint.dotcha"
         minSdk = 33
         targetSdk = 36
-        versionCode = 55
-        versionName = "1.0.4"
+        versionCode = 56
+        versionName = "1.0.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         val metaAppId = local.getProperty("mwdat_application_id", "0").ifBlank { "0" }
         buildConfigField("boolean", "META_DEVELOPMENT", (metaAppId == "0").toString())
@@ -64,6 +64,7 @@ dependencies {
     implementation(compose)
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.core:core-ktx:1.19.1")
+    implementation("androidx.exifinterface:exifinterface:1.4.2")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.0")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui")

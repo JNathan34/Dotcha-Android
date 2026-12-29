@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.meta.wearable.dat.camera.Camera
 import com.meta.wearable.dat.camera.addCamera
+import com.meta.wearable.dat.camera.photo.Photo
 import com.meta.wearable.dat.camera.photo.types.PhotoQuality
 import com.meta.wearable.dat.camera.photo.types.PhotoResolution
 import com.meta.wearable.dat.camera.photo.types.PhotoState
@@ -46,20 +47,26 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.nio.ByteBuffer
 
 /**
  * A single selected device owns both optional inputs and camera. Stopping a warm preview
- * detaches only the camera if the user opted into the shutter. No video leaves this class.
+ * detaches only the camera if the user opted into the shutter. Only the standalone
+ * viewfinder can feed raw video to the on-device recorder.
  */
 class MetaCamera(
     private val app: Context, private val parent: CoroutineScope, private val glasses: MetaGlasses,
-    private val onPress: () -> Boolean, private val onFailure: (String) -> Unit
+    private val onPress: () -> Boolean, private val onFailure: (String) -> Unit,
+    private val onVideo: (ByteBuffer, Int, Int) -> Unit = { _, _, _ -> },
+    private val onPause: () -> Unit = {}
 ) {
     var phase by mutableStateOf(CameraPhase.Idle)
         private set
     var mode by mutableStateOf(CaptureMode.Preview)
         private set
     var frame by mutableStateOf<Bitmap?>(null)
+        private set
+    var frameSize by mutableStateOf<Pair<Int, Int>?>(null)
         private set
     var progress by mutableFloatStateOf(0f)
         private set
@@ -81,7 +88,8 @@ class MetaCamera(
     private var cameraScope: CoroutineScope? = null
     private var inputScope: CoroutineScope? = null
     private var inputs: Inputs? = null
-    private var camera: Camera? = null
+    @Volatile private var camera: Camera? = null
+    private var activePhoto: Photo? = null
     private var first: CompletableDeferred<Unit>? = null
     private var waiting: CompletableDeferred<ByteArray>? = null
     private var holdJob: Job? = null
@@ -93,6 +101,8 @@ class MetaCamera(
     private fun child() = CoroutineScope(parent.coroutineContext + SupervisorJob(parent.coroutineContext[Job]))
     private fun valid(id: String) = glasses.registered && glasses.info.available &&
         glasses.info.id == id && glasses.hasBluetooth
+    fun matchesSelection(): Boolean = owner?.let(::valid) ?: (glasses.registered &&
+        glasses.info.available && glasses.hasBluetooth)
 
     private suspend fun ensureSession(id: String): DeviceSession {
         if (!valid(id)) throw Failure("Put on the glasses and check Bluetooth and Wi-Fi.")
@@ -120,6 +130,7 @@ class MetaCamera(
                     when (state) {
                         DeviceSessionState.STOPPED -> fail(tr("Glasses disconnected. Reconnect to continue."))
                         DeviceSessionState.PAUSED -> {
+                            onPause()
                             if (shutter != Shutter.Off) shutter = Shutter.Paused
                             if (camera != null) phase = CameraPhase.Paused
                             waiting?.completeExceptionally(Failure("Connection paused. Put on the glasses and reconnect."))
@@ -127,7 +138,7 @@ class MetaCamera(
                         DeviceSessionState.STARTED -> {
                             if (inputs?.state?.value == InputsState.ACTIVE) shutter = Shutter.Ready
                             if (phase == CameraPhase.Paused && mode == CaptureMode.Full &&
-                                camera?.photo?.state?.value == PhotoState.STARTED) phase = CameraPhase.Ready
+                                activePhoto?.state?.value == PhotoState.STARTED) phase = CameraPhase.Ready
                         }
                         else -> Unit
                     }
@@ -168,7 +179,8 @@ class MetaCamera(
         }
     }
 
-    suspend fun open(requested: CaptureMode, display: Boolean, id: String, prewarm: Boolean = false) {
+    suspend fun open(requested: CaptureMode, display: Boolean, id: String, prewarm: Boolean = false,
+                     options: Options = Options()) {
         val token = generation
         val started = nowMs()
         val result = withTimeoutOrNull(23000) {
@@ -188,10 +200,13 @@ class MetaCamera(
                 firstFrameAt = null
                 val live = ensureSession(id)
                 if (generation != token) throw CancellationException()
-                val config = StreamConfiguration(
-                    videoQuality = if (display) VideoQuality.MEDIUM else VideoQuality.LOW,
-                    frameRate = if (display) 15 else 2, compressVideo = false
-                )
+                val quality = when (options.videoSize) {
+                    VideoSize.Low -> VideoQuality.LOW
+                    VideoSize.Medium -> VideoQuality.MEDIUM
+                    VideoSize.High -> VideoQuality.HIGH
+                }
+                val config = StreamConfiguration(videoQuality = if (display) quality else VideoQuality.LOW,
+                    frameRate = if (display) options.frameRate else 2, compressVideo = false)
                 val cam = live.addCamera(config).requireData(app)
                 camera = cam
                 val scope = child()
@@ -213,6 +228,7 @@ class MetaCamera(
                             when (state) {
                                 StreamState.STARTING, StreamState.STARTED, StreamState.STREAMING -> began = true
                                 StreamState.PAUSED -> {
+                                    onPause()
                                     phase = CameraPhase.Paused
                                     if (inputs != null) shutter = Shutter.Paused
                                 }
@@ -222,14 +238,27 @@ class MetaCamera(
                         }
                     }
                     scope.launch(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) {
+                        var lastPreview = 0L
+                        val buffers = Imaging.PreviewBuffers()
                         stream.videoStream.collect { video ->
-                            if (video.isCodecConfig || video.isCompressed) return@collect
-                            val bitmap = if (display) Imaging.preview(video.buffer, video.width, video.height)
+                            if (camera !== cam || live.state.value != DeviceSessionState.STARTED ||
+                                stream.state.value == StreamState.PAUSED || video.isCodecConfig || video.isCompressed) return@collect
+                            if (display) {
+                                onVideo(video.buffer, video.width, video.height)
+                                val time = nowMs()
+                                if (time - lastPreview < 50L) return@collect
+                                lastPreview = time
+                            }
+                            val bitmap = if (display) Imaging.preview(video.buffer, video.width, video.height, 896, buffers)
                                 ?: return@collect else null
                             withContext(Dispatchers.Main.immediate) {
                                 if (camera !== cam || live.state.value != DeviceSessionState.STARTED ||
                                     stream.state.value == StreamState.PAUSED) return@withContext
-                                if (bitmap != null) frame = bitmap
+                                if (bitmap != null) {
+                                    if (frameSize?.first != video.width || frameSize?.second != video.height)
+                                        frameSize = video.width to video.height
+                                    frame = bitmap
+                                }
                                 if (!ready.isCompleted) {
                                     firstFrameAt = nowMs()
                                     ready.complete(Unit)
@@ -244,6 +273,7 @@ class MetaCamera(
                     stream.start().requireData(app)
                 } else {
                     val photo = cam.photo
+                    activePhoto = photo
                     scope.launch {
                         photo.errors.collect { if (camera === cam) fail(it.getLocalizedDescription(app)) }
                     }
@@ -259,7 +289,8 @@ class MetaCamera(
                         photo.state.collect { state ->
                             if (camera !== cam) return@collect
                             if (state == PhotoState.STARTED) ready.complete(Unit)
-                            if (state == PhotoState.STOPPED && ready.isCompleted) fail(tr("Photo session ended."))
+                            if (state == PhotoState.STOPPED && ready.isCompleted && waiting?.isCompleted != true)
+                                fail(tr("Photo session ended."))
                         }
                     }
                 }
@@ -274,7 +305,8 @@ class MetaCamera(
         if (result == null) throw Failure("Connection timed out. Reconnect the camera.")
     }
 
-    suspend fun capture(id: String): Shot {
+    suspend fun capture(id: String, resolution: PhotoResolution = PhotoResolution.FULL,
+                        reference: Bitmap? = frame): Shot {
         val cam = camera
         if (phase != CameraPhase.Ready || cam == null || !valid(id) || id != owner ||
             session?.state?.value != DeviceSessionState.STARTED) throw Failure("Reconnect the camera.")
@@ -288,19 +320,21 @@ class MetaCamera(
                 if (mode == CaptureMode.Full) {
                     val data = CompletableDeferred<ByteArray>()
                     waiting = data
-                    cam.photo.capturePhoto(resolution = PhotoResolution.FULL, quality = PhotoQuality.HIGH)
+                    checkNotNull(activePhoto).capturePhoto(resolution = resolution, quality = PhotoQuality.HIGH)
                     val bytes = data.await()
-                    withContext(Dispatchers.Default) { Imaging.fromBytes(bytes, started) }
+                    withContext(Dispatchers.Default) { Imaging.fromBytes(bytes, started, reference) }
                 } else {
+                    if (cam.stream.state.value != StreamState.STREAMING)
+                        cam.stream.state.first { it == StreamState.STREAMING }
                     val result = cam.stream.capturePhoto().requireData(app)
                     withContext(Dispatchers.Default) {
                         when (result) {
-                            is PhotoData.Bitmap -> Imaging.fromBitmap(result.bitmap, started)
+                            is PhotoData.Bitmap -> Imaging.fromBitmap(result.bitmap, started, reference = reference)
                             is PhotoData.HEIC -> {
-                                val source = result.data.duplicate()
+                                val source = result.data.duplicate().apply { rewind() }
                                 val bytes = ByteArray(source.remaining())
                                 source.get(bytes)
-                                Imaging.fromBytes(bytes, started)
+                                Imaging.fromBytes(bytes, started, reference)
                             }
                         }
                     }
@@ -383,6 +417,7 @@ class MetaCamera(
         disarmTimer()
         prepared = false
         frame = null
+        frameSize = null
         first?.completeExceptionally(Failure("Preview stopped. Reconnect the camera."))
         waiting?.completeExceptionally(Failure("Capture canceled."))
         first = null
@@ -391,7 +426,12 @@ class MetaCamera(
         cameraScope = null
         val attached = camera
         camera = null
-        if (attached != null) runCatching { session?.removeCamera()?.onFailure { _, _ -> attached.stop() } }
+        // The SDK's photo getter starts capture mode, even on a preview-only camera.
+        activePhoto?.let { runCatching { it.stop() } }
+        activePhoto = null
+        if (attached != null) {
+            runCatching { session?.removeCamera()?.onFailure { _, _ -> attached.stop() } }
+        }
         progress = 0f
         phase = CameraPhase.Idle
     }
