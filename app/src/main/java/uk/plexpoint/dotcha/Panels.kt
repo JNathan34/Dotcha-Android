@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.SecureFlagPolicy
 import java.text.DateFormat
 import java.util.Date
 
@@ -56,6 +57,8 @@ fun ValueRow(label: String, value: String, strong: Boolean = false) {
 fun Panel(m: Dotcha, sheet: Sheet) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = { m.sheet = null }, sheetState = state, containerColor = colors.paper,
+        properties = ModalBottomSheetProperties(securePolicy = if (sheet == Sheet.Updates)
+            SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit),
         contentColor = colors.ink, dragHandle = null, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
         val title = when (sheet) {
             Sheet.Settings -> "Settings"
@@ -66,6 +69,7 @@ fun Panel(m: Dotcha, sheet: Sheet) {
             Sheet.Tones -> "Tone guide"
             Sheet.Calls -> "Recent calls"
             Sheet.Output -> "Bluetooth call audio"
+            Sheet.Updates -> "App updates"
         }
         Column(Modifier.fillMaxWidth().fillMaxHeight(.94f).padding(horizontal = 18.dp).navigationBarsPadding()
             .testTag("sheet" + sheet.name), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -87,6 +91,7 @@ fun Panel(m: Dotcha, sheet: Sheet) {
                         Sheet.Tones -> TonePanel(m)
                         Sheet.Calls -> CallHistory(m)
                         Sheet.Output -> OutputPanel(m)
+                        Sheet.Updates -> UpdatesPanel(m)
                     }
                     Spacer(Modifier.height(20.dp))
                 }
@@ -172,6 +177,14 @@ private fun SettingsPanel(m: Dotcha) {
         RowAction(tr("Tone guide"), symbol = Symbol.Wave) { m.sheet = Sheet.Tones }
     }
     Section("Dotcha", tr("%@ is an unofficial app that connects to ChatGPT.", "Dotcha")) {
+        if (!BuildConfig.DEBUG) {
+            val updates = m.app.updates
+            RowAction(tr("App updates"), Modifier.testTag("updates"), Symbol.Retry,
+                value = updates.pending?.version ?: if (!updates.connected) tr("Set up") else BuildConfig.VERSION_NAME) {
+                m.sheet = Sheet.Updates
+            }
+            DividerLine()
+        }
         RowAction(tr("Language"), symbol = Symbol.External, value = Language.locale.getDisplayLanguage(Language.locale)) { m.openAppLanguage() }
         DividerLine()
         RowAction(tr("Speed and battery"), symbol = Symbol.Bars) { m.sheet = Sheet.Stats }

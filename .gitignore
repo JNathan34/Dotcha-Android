@@ -7,6 +7,12 @@
 *.jks
 *.keystore
 *.p12
+*.pass
+*.pem
+*.key
+*.pfx
+.env
+.env.*
 *.apk
 *.aab
 *.log

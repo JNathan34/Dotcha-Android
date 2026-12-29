@@ -1,8 +1,23 @@
-# Dotcha for Android
+<p align="center">
+  <img src="app/src/main/res/drawable-nodpi/dot_avatar.png" width="112" alt="">
+</p>
+<h1 align="center">Dotcha for Android</h1>
+<p align="center">
+  Call your ChatGPT Dot from your Ray-Ban Meta glasses.<br>
+  Take a photo mid-call and hear the answer through your glasses.
+</p>
+<p align="center">
+  <strong><a href="https://github.com/JNathan34/Dotcha-Android/releases/latest">Get the signed APK</a></strong>
+  &nbsp; · &nbsp; <a href="docs/INSTALL.md">Set up your glasses</a>
+  &nbsp; · &nbsp; <a href="docs/INSTALL.md#automatic-updates">Enable updates</a>
+</p>
 
-A native Kotlin and Jetpack Compose port of [incago/Dotcha, iOS build 51](https://github.com/incago/Dotcha/tree/93fa7a84f8a3d1317cac06365f08a346384fbed5) for a Galaxy S24 Ultra. It runs alongside Meta AI. Pair your glasses there, then open Dotcha to use the camera, call a personal ChatGPT Dot and ask about a still photo in the same conversation.
+**Galaxy S24 Ultra · Android 13+ · ARM64**<br>
+This native Kotlin and Jetpack Compose port of [incago/Dotcha, iOS build 51](https://github.com/incago/Dotcha/tree/93fa7a84f8a3d1317cac06365f08a346384fbed5) runs alongside Meta AI. Pair your glasses there, then try the standalone camera in Dotcha before signing into ChatGPT.
 
-**[Install and connect the glasses](docs/INSTALL.md)** · [Verification and hardware checklist](docs/VERIFY.md) · [Sources and notices](THIRD_PARTY.md)
+> **Upgrading from 1.0.0?** Install the [new signed APK](https://github.com/JNathan34/Dotcha-Android/releases/latest) over the existing app once. In **Settings → App updates**, connect GitHub and allow Dotcha to install updates. Keep your existing installation to preserve sign-in and settings.
+
+## Screenshots
 
 | First launch | Home | In a call |
 | --- | --- | --- |
@@ -12,7 +27,19 @@ A native Kotlin and Jetpack Compose port of [incago/Dotcha, iOS build 51](https:
 | --- | --- | --- |
 | <img src="docs/screens/camera.png" width="242" alt="Simulated preview and shutter"> | <img src="docs/screens/review.png" width="242" alt="Photo, editable question and send controls"> | <img src="docs/screens/dark.png" width="242" alt="Home in dark mode"> |
 
-These are Compose test renders. The first screen uses the release variant. The other screens use a fictional Dot, a test image and offline responses in the debug build. None are captures from a physical phone.
+The first screen is a release test render. The others use a fictional Dot and simulated glasses. [Verification and hardware checklist](docs/VERIFY.md) · [Sources and notices](THIRD_PARTY.md)
+
+## Automatic updates
+
+The first time you open **Settings → App updates**, follow the [private release setup](docs/INSTALL.md#automatic-updates). Use a fine-grained token limited to this repository with read-only Contents access. The checks run independently of Meta AI and ChatGPT.
+
+| Stage | What Dotcha does |
+| --- | --- |
+| Check | Requests the latest stable GitHub release every six hours on unmetered networks, subject to Android scheduling. **Check now** also works on mobile data. |
+| Verify | Checks the asset name, byte count, SHA-256, package ID, higher version code and the signing certificate of the installed app. |
+| Install | Waits for Dotcha to be idle. If Android asks for confirmation, open the update notification or use **Install update** in Settings. |
+
+The first installation uses a signed APK from [Releases](https://github.com/JNathan34/Dotcha-Android/releases). A commit to the main branch alone cannot trigger an update.
 
 ## What's included
 
@@ -43,7 +70,7 @@ This is an independent Android Studio project. The iOS checkout is optional and 
 
 - Use a recent Android Studio with its bundled JDK, the Android 37 SDK and Android SDK Build Tools 36.0.0. This project was built with JBR 25, Gradle 9.8.2, Android Gradle Plugin 9.4.1 and Kotlin Compose compiler 2.4.20.
 - Set `ANDROID_HOME` and `JAVA_HOME` or open the project in Android Studio. The first build downloads Maven and Gradle dependencies. The project uses Google Maven and Maven Central.
-- Minimum Android 13 (API 33). Target API 36. Version 1.0.0, code 51. The release APK is ARM64. The debug app uses a separate package with the `.debug` suffix.
+- Minimum Android 13 (API 33). Target API 36. Version 1.0.1, code 52. The release APK is ARM64. The debug app uses a separate package with the `.debug` suffix and cannot install release updates.
 
 On Windows PowerShell, from this folder, run the following commands.
 
@@ -61,9 +88,11 @@ The optional installer requires the Android SDK and one authorized Galaxy S24 Ul
 
 For a registered Meta project, the optional `mwdat_application_id` and `mwdat_client_token` properties can be provided in the ignored `local.properties` file. Check [Meta's tooling and release guidance](https://github.com/meta/meta-wearables-dat-android/blob/main/CHANGELOG.md) before selecting a release channel. The developer-only camera and input paths require separate eligibility review.
 
+See [Publishing a signed release](docs/RELEASING.md) for the local build, verification and private GitHub release procedure.
+
 ## Privacy and data
 
-The WebView keeps its own site data. Dotcha stores selection IDs, local settings, pending call IDs, a fingerprint for the approved device/output pairing, any enabled hands-free grant and a small log of recovery outcomes. No access tokens or passwords are copied into app preferences. Android backup and device transfer are excluded. The Meta SDK analytics opt-out is set.
+The WebView keeps its own site data. Dotcha stores selection IDs, local settings, pending call IDs, a fingerprint for the approved device/output pairing, any enabled hands-free grant and a small log of recovery outcomes. The optional GitHub token is encrypted with an Android Keystore key in separate, backup-excluded storage. The release feed receives the token only at `api.github.com`. Downloads from GitHub's asset host use a temporary link without the authorization header. Android backup and device transfer are excluded. The Meta SDK analytics opt-out is set.
 
 ChatGPT receives live call audio. A submitted photo question sends one JPEG and its text. The standalone camera holds the latest image in memory and saves to the Gallery only on request. Call measurements and command outcomes are kept in memory, with no saved microphone recordings or transcripts. Keep private objects out of view during tests. Nearby voices can trigger hands-free commands.
 

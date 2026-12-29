@@ -22,7 +22,10 @@ import kotlinx.coroutines.sync.withLock
 import kotlin.coroutines.resume
 
 class DotchaApp : Application() {
-    val model by lazy { Dotcha(this) }
+    private val activeModel = lazy { Dotcha(this) }
+    val model by activeModel
+    internal val runningModel get() = if (activeModel.isInitialized()) activeModel.value else null
+    internal val updates by lazy { Updates(this) }
     override fun onCreate() {
         super.onCreate()
         Language.load(this)
@@ -107,12 +110,14 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         model.attach(this)
+        if (savedInstanceState == null) openUpdateNotice(intent)
         setContent { DotchaRoot(model) }
     }
 
     override fun onStart() {
         super.onStart()
         model.foreground(this)
+        (application as DotchaApp).updates.foreground()
     }
     override fun onResume() {
         super.onResume()
@@ -122,6 +127,13 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         // Registration results are delivered by DAT's own service and StateFlows.
         if (intent.data?.scheme == "dotglasses") model.glasses.refreshPermission()
+        openUpdateNotice(intent)
+    }
+
+    private fun openUpdateNotice(intent: Intent) {
+        if (!BuildConfig.DEBUG && intent.action == OPEN_UPDATES && model.page == Page.Home && !model.call.busy) {
+            model.sheet = Sheet.Updates
+        }
     }
     override fun onStop() {
         if (!isChangingConfigurations) model.background()

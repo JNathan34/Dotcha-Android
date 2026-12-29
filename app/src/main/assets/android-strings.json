@@ -178,5 +178,251 @@
     "ko": "로그아웃을 확인할 수 없어요. Dotcha를 다시 열고 연결 해제를 다시 시도하세요.",
     "ja": "サインアウトを確認できませんでした。Dotcha を開き直して、もう一度接続を解除してください。",
     "zh-Hans": "无法确认是否已退出登录。请重新打开 Dotcha 并再次尝试断开连接。"
+  },
+  "Allow installs from Dotcha": {
+    "es": "Permitir instalaciones desde Dotcha",
+    "ko": "Dotcha에서 설치 허용",
+    "ja": "Dotcha からのインストールを許可",
+    "zh-Hans": "允许通过 Dotcha 安装"
+  },
+  "Allow update notifications": {
+    "es": "Permitir avisos de actualización",
+    "ko": "업데이트 알림 허용",
+    "ja": "アップデート通知を許可",
+    "zh-Hans": "允许更新通知"
+  },
+  "Android couldn’t install the update. Check installation permissions or open GitHub Releases.": {
+    "es": "Android no pudo instalar la actualización. Revisa los permisos de instalación o abre GitHub Releases.",
+    "ko": "Android에서 업데이트를 설치하지 못했어요. 설치 권한을 확인하거나 GitHub Releases를 여세요.",
+    "ja": "Android でアップデートをインストールできませんでした。インストール権限を確認するか、GitHub Releases を開いてください。",
+    "zh-Hans": "Android 无法安装更新。请检查安装权限或打开 GitHub Releases。"
+  },
+  "Android may ask you to confirm an update.": {
+    "es": "Android puede pedirte que confirmes la actualización.",
+    "ko": "Android에서 업데이트 확인을 요청할 수 있어요.",
+    "ja": "Android でアップデートの確認を求められる場合があります。",
+    "zh-Hans": "Android 可能会要求你确认更新。"
+  },
+  "Android needs your confirmation. Tap Install update to continue.": {
+    "es": "Android necesita tu confirmación. Pulsa Instalar actualización para continuar.",
+    "ko": "Android에서 확인이 필요해요. 업데이트 설치를 눌러 계속하세요.",
+    "ja": "Android での確認が必要です。「アップデートをインストール」をタップして続けてください。",
+    "zh-Hans": "Android 需要你确认。点按“安装更新”继续。"
+  },
+  "App updates": {
+    "es": "Actualizaciones de la aplicación",
+    "ko": "앱 업데이트",
+    "ja": "アプリのアップデート",
+    "zh-Hans": "应用更新"
+  },
+  "Automatic updates": {
+    "es": "Actualizaciones automáticas",
+    "ko": "자동 업데이트",
+    "ja": "自動アップデート",
+    "zh-Hans": "自动更新"
+  },
+  "Available version": {
+    "es": "Versión disponible",
+    "ko": "사용 가능한 버전",
+    "ja": "利用可能なバージョン",
+    "zh-Hans": "可用版本"
+  },
+  "Background checks are unavailable. Reopen Dotcha to retry.": {
+    "es": "No se puede buscar en segundo plano. Vuelve a abrir Dotcha para reintentarlo.",
+    "ko": "백그라운드에서 확인할 수 없어요. Dotcha를 다시 열어 시도하세요.",
+    "ja": "バックグラウンドで確認できません。Dotcha を開き直してください。",
+    "zh-Hans": "无法在后台检查。请重新打开 Dotcha 再试。"
+  },
+  "Check every six hours on unmetered networks. Install signed updates while Dotcha is idle.": {
+    "es": "Busca actualizaciones cada seis horas en redes sin límite de datos. Instala las actualizaciones firmadas cuando Dotcha está inactiva.",
+    "ko": "무제한 네트워크에서 6시간마다 확인하고 Dotcha를 사용하지 않을 때 서명된 업데이트를 설치해요.",
+    "ja": "従量制でないネットワークで6時間ごとに確認します。Dotcha を使っていないときに署名済みの更新をインストールします。",
+    "zh-Hans": "每六小时在不限流量的网络上检查一次。Dotcha 空闲时安装已签名的更新。"
+  },
+  "Check now": {
+    "es": "Buscar ahora",
+    "ko": "지금 확인",
+    "ja": "今すぐ確認",
+    "zh-Hans": "立即检查"
+  },
+  "Check the token, its expiry and read access to Dotcha-Android.": {
+    "es": "Comprueba el token, su caducidad y el permiso de lectura de Dotcha-Android.",
+    "ko": "토큰과 만료일, Dotcha-Android 읽기 권한을 확인하세요.",
+    "ja": "トークン、有効期限、Dotcha-Android の読み取り権限を確認してください。",
+    "zh-Hans": "请检查令牌、有效期及 Dotcha-Android 的读取权限。"
+  },
+  "Checking GitHub…": {
+    "es": "Consultando GitHub…",
+    "ko": "GitHub 확인 중…",
+    "ja": "GitHub を確認中…",
+    "zh-Hans": "正在检查 GitHub…"
+  },
+  "Connect GitHub for private releases.": {
+    "es": "Conecta GitHub para acceder a versiones privadas.",
+    "ko": "비공개 릴리스를 받으려면 GitHub를 연결하세요.",
+    "ja": "非公開リリースを取得するには GitHub に接続してください。",
+    "zh-Hans": "连接 GitHub 以获取私有版本。"
+  },
+  "Connect and check": {
+    "es": "Conectar y buscar",
+    "ko": "연결하고 확인",
+    "ja": "接続して確認",
+    "zh-Hans": "连接并检查"
+  },
+  "Couldn’t protect the token on this device. Reconnect GitHub.": {
+    "es": "No se pudo proteger el token en este dispositivo. Vuelve a conectar GitHub.",
+    "ko": "이 기기에서 토큰을 보호하지 못했어요. GitHub를 다시 연결하세요.",
+    "ja": "この端末でトークンを保護できませんでした。GitHub に再接続してください。",
+    "zh-Hans": "无法在此设备上保护令牌。请重新连接 GitHub。"
+  },
+  "Couldn’t reach GitHub. Check your connection and try again.": {
+    "es": "No se pudo acceder a GitHub. Comprueba la conexión y vuelve a intentarlo.",
+    "ko": "GitHub에 연결할 수 없어요. 네트워크를 확인하고 다시 시도하세요.",
+    "ja": "GitHub に接続できませんでした。接続を確認して再試行してください。",
+    "zh-Hans": "无法连接 GitHub。请检查网络后重试。"
+  },
+  "Create a read-only token": {
+    "es": "Crear un token de solo lectura",
+    "ko": "읽기 전용 토큰 만들기",
+    "ja": "読み取り専用トークンを作成",
+    "zh-Hans": "创建只读令牌"
+  },
+  "Dotcha %@ is ready. Open App updates to install it.": {
+    "es": "Dotcha %@ está disponible. Abre Actualizaciones de la aplicación para instalarla.",
+    "ko": "Dotcha %@ 버전이 준비됐어요. 앱 업데이트에서 설치하세요.",
+    "ja": "Dotcha %@ をインストールできます。「アプリのアップデート」を開いてください。",
+    "zh-Hans": "Dotcha %@ 已就绪。打开“应用更新”即可安装。"
+  },
+  "Dotcha is up to date.": {
+    "es": "Dotcha está actualizada.",
+    "ko": "Dotcha가 최신 버전이에요.",
+    "ja": "Dotcha は最新です。",
+    "zh-Hans": "Dotcha 已是最新版本。"
+  },
+  "Dotcha verifies access before saving the token on this phone with Android Keystore.": {
+    "es": "Dotcha comprueba el acceso antes de proteger el token en este teléfono con Android Keystore.",
+    "ko": "Dotcha는 접근 권한을 확인한 뒤 Android Keystore를 사용해 이 휴대전화에 토큰을 안전하게 저장해요.",
+    "ja": "Dotcha はアクセスを確認した後、Android Keystore でトークンを保護してこの端末に保存します。",
+    "zh-Hans": "Dotcha 会先验证访问权限，再使用 Android Keystore 在此手机上加密保存令牌。"
+  },
+  "Downloading update…": {
+    "es": "Descargando actualización…",
+    "ko": "업데이트 다운로드 중…",
+    "ja": "アップデートをダウンロード中…",
+    "zh-Hans": "正在下载更新…"
+  },
+  "Fine-grained token": {
+    "es": "Token de acceso detallado",
+    "ko": "세분화된 액세스 토큰",
+    "ja": "きめ細かいアクセスのトークン",
+    "zh-Hans": "细粒度令牌"
+  },
+  "Finish your call or camera session before installing.": {
+    "es": "Termina la llamada o cierra la cámara antes de instalar.",
+    "ko": "설치 전에 통화나 카메라 사용을 종료하세요.",
+    "ja": "インストールする前に通話やカメラの使用を終了してください。",
+    "zh-Hans": "请先结束通话或关闭相机，再安装更新。"
+  },
+  "Free up some storage and try again.": {
+    "es": "Libera espacio y vuelve a intentarlo.",
+    "ko": "저장 공간을 확보한 후 다시 시도하세요.",
+    "ja": "空き容量を増やして再試行してください。",
+    "zh-Hans": "请释放存储空间后重试。"
+  },
+  "Install permission": {
+    "es": "Permiso de instalación",
+    "ko": "설치 권한",
+    "ja": "インストール権限",
+    "zh-Hans": "安装权限"
+  },
+  "Install update": {
+    "es": "Instalar actualización",
+    "ko": "업데이트 설치",
+    "ja": "アップデートをインストール",
+    "zh-Hans": "安装更新"
+  },
+  "Last checked": {
+    "es": "Última comprobación",
+    "ko": "마지막 확인",
+    "ja": "前回の確認",
+    "zh-Hans": "上次检查"
+  },
+  "Manual checks can download the APK using mobile data.": {
+    "es": "Al buscar manualmente, el APK puede descargarse con datos móviles.",
+    "ko": "수동으로 확인할 때는 모바일 데이터로 APK를 다운로드할 수 있어요.",
+    "ja": "手動で確認すると、モバイルデータで APK をダウンロードする場合があります。",
+    "zh-Hans": "手动检查时可能会使用移动数据下载 APK。"
+  },
+  "Open GitHub Releases": {
+    "es": "Abrir GitHub Releases",
+    "ko": "GitHub Releases 열기",
+    "ja": "GitHub Releases を開く",
+    "zh-Hans": "打开 GitHub Releases"
+  },
+  "Private GitHub access": {
+    "es": "Acceso privado a GitHub",
+    "ko": "비공개 GitHub 접근",
+    "ja": "非公開の GitHub へのアクセス",
+    "zh-Hans": "GitHub 私有访问"
+  },
+  "Ready to check for updates.": {
+    "es": "Todo listo para buscar actualizaciones.",
+    "ko": "업데이트를 확인할 수 있어요.",
+    "ja": "アップデートを確認できます。",
+    "zh-Hans": "可以检查更新了。"
+  },
+  "Reconnect GitHub to resume automatic updates.": {
+    "es": "Vuelve a conectar GitHub para reanudar las actualizaciones automáticas.",
+    "ko": "자동 업데이트를 다시 시작하려면 GitHub를 다시 연결하세요.",
+    "ja": "自動アップデートを再開するには GitHub に再接続してください。",
+    "zh-Hans": "重新连接 GitHub 以恢复自动更新。"
+  },
+  "Remove update access": {
+    "es": "Quitar acceso a las actualizaciones",
+    "ko": "업데이트 접근 권한 삭제",
+    "ja": "更新用のアクセス権を削除",
+    "zh-Hans": "移除更新访问权限"
+  },
+  "Set up": {
+    "es": "Configurar",
+    "ko": "설정",
+    "ja": "設定",
+    "zh-Hans": "设置"
+  },
+  "Downloads and installation": {
+    "es": "Descargas e instalación",
+    "ko": "다운로드 및 설치",
+    "ja": "ダウンロードとインストール",
+    "zh-Hans": "下载与安装"
+  },
+  "Choose “Only select repositories”, select Dotcha-Android and set “Contents” to “Read-only”.": {
+    "es": "En «Only select repositories», elige JNathan34/Dotcha-Android y concede acceso de solo lectura a «Contents».",
+    "ko": "‘Only select repositories’에서 JNathan34/Dotcha-Android를 선택하고 ‘Contents’에 읽기 전용 권한을 부여하세요.",
+    "ja": "「Only select repositories」で JNathan34/Dotcha-Android を選び、「Contents」を読み取り専用にしてください。",
+    "zh-Hans": "在“Only select repositories”中选择 JNathan34/Dotcha-Android，并将“Contents”设为只读。"
+  },
+  "Update verification failed. The installed app is unchanged.": {
+    "es": "No se pudo verificar la actualización. La aplicación instalada sigue igual.",
+    "ko": "업데이트를 확인하지 못했어요. 설치된 앱은 그대로예요.",
+    "ja": "アップデートを検証できませんでした。インストール済みのアプリに変更はありません。",
+    "zh-Hans": "更新验证失败。已安装的应用未更改。"
+  },
+  "Verified and ready to install.": {
+    "es": "Verificada y lista para instalar.",
+    "ko": "확인을 마쳤어요. 설치할 수 있어요.",
+    "ja": "検証が完了しました。インストールできます。",
+    "zh-Hans": "验证成功，可以安装。"
+  },
+  "Verifying the installation…": {
+    "es": "Verificando la instalación…",
+    "ko": "설치 확인 중…",
+    "ja": "インストールを確認中…",
+    "zh-Hans": "正在验证安装…"
+  },
+  "Waiting for Android to finish installing.": {
+    "es": "Esperando a que Android termine de instalar.",
+    "ko": "Android에서 설치가 끝나기를 기다리고 있어요.",
+    "ja": "Android でインストールが完了するのを待っています。",
+    "zh-Hans": "正在等待 Android 完成安装。"
   }
 }

@@ -33,7 +33,7 @@ fun DotchaRoot(m: Dotcha) {
         val login = m.page == Page.Login
         val web = m.browser.web
         val palette = colors
-        val secure = !m.simulated && (login || m.page == Page.SavedPhoto || m.page == Page.Call ||
+        val secure = !m.simulated && (login || m.sheet == Sheet.Updates || m.page == Page.SavedPhoto || m.page == Page.Call ||
             m.page == Page.Camera || m.page == Page.Choose)
         SideEffect {
             activity?.let {
@@ -156,6 +156,9 @@ private fun Home(m: Dotcha) {
         val notice = m.notice
         if (!notice.isNullOrBlank()) {
             Note(notice, Modifier.fillMaxWidth().clickable { m.notice = null }, center = true)
+        } else if (!BuildConfig.DEBUG && m.app.updates.pending != null && !m.restoring) {
+            Note(tr("Dotcha %@ is ready. Open App updates to install it.", m.app.updates.pending!!.version),
+                Modifier.fillMaxWidth().clickable { m.sheet = Sheet.Updates }.padding(vertical = 6.dp), center = true)
         } else if (!connected && !m.restoring) {
             Note(tr("%@ is an unofficial app that connects to ChatGPT.", "Dotcha"), Modifier.fillMaxWidth(), center = true)
         } else if (connected && !m.simulated && !m.glasses.info.linked) {

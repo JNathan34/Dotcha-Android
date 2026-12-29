@@ -14,9 +14,21 @@ The Windows checks use local fixtures and Robolectric's Android framework and na
 | Commands | Language parsing, negation, confirmation, expiry, mute, physical shutter filtering and binding of consent to the glasses, audio output and Dot thread. |
 | English speech | A separate PC test using the packaged model and two synthetic voices in 10 ms PCM chunks matched the four commands per voice and rejected eleven other utterances per voice. This does not measure microphone, noise or accent performance on a phone. |
 | Browser contract | Node tests run the supplied signalling and photo scripts and the Android wrapper against local, synthetic web responses. |
+| Update screen | Release UI tests on Android 14, 15 and 16 open Settings, reject malformed credentials, check the protected window, toggle automatic updates and return to Settings. |
+| Release feed | Tests cover numeric version order, duplicate or missing APKs, prereleases, digest and size checks, restricted redirects, partial transfers, invalid credentials and encrypted token storage with a test key. |
+| Installation policy | Simulated jobs and installer responses cover unmetered scheduling, idle retries, revoked releases, permission gates, a call starting while staging, mismatched certificates and package names, and Android confirmation or cancellation. |
 | APK | Signature, package, permissions, asset equality, ARM64-only contents, 16 KiB ZIP/ELF alignment and absence of test recordings and demo IDs. |
 
 The release was built and signed on Windows. The phone and paired glasses were unavailable during testing. The Windows Android Emulator could not boot with software CPU emulation. Physical Bluetooth routing, real account access, WebView provider compatibility, a live Dot call, camera transfer, lock-screen gestures and Samsung background behaviour remain unverified.
+
+The compiled Android release client also downloaded the signed 1.0.0 APK from the actual private GitHub release in a desktop JVM. The bytes matched the local APK. This verifies the GitHub feed and redirect path separately from Android Keystore, Samsung background scheduling and the system installer.
+
+## Update check on the phone
+
+1. Install 1.0.1 or newer and follow the [update setup](INSTALL.md#automatic-updates). Run **Check now** and confirm the correct version and last check time.
+2. On the next signed release, verify that the file downloads on unmetered internet. Leave the app idle. If prompted by Android, confirm the install. Confirm that settings, sign-in and glasses access survive the update.
+3. Repeat with automatic updates disabled. No background download should start. A manual check should still work.
+4. Revoke the test token on GitHub and check again. Confirm Dotcha asks to reconnect and shows no token in the UI. Remove local update access when finished.
 
 ## Repeat the checks
 

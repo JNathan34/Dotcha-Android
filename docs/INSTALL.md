@@ -4,11 +4,30 @@
 
 ## Install the app
 
-1. Copy `Dotcha-1.0.0-S24-Ultra.apk` to the phone using USB or Quick Share.
+1. Sign in to GitHub with access to this private repository. Open the [latest release](https://github.com/JNathan34/Dotcha-Android/releases/latest) and download the file ending in `-S24-Ultra.apk`. You can also transfer it from the PC using USB or Quick Share.
 2. Open **My Files → Downloads** or the folder you copied it into. Tap the APK, check that the app is **Dotcha**, then choose **Install**. If prompted, allow installation from the file manager you used. You can revoke that permission afterwards. If the phone blocks installation, read [Samsung’s guidance on Auto Blocker](https://www.samsung.com/us/support/answer/ANS10003636/). Follow any device management restrictions.
 3. Open Dotcha. Leave [Meta AI](https://play.google.com/store/apps/details?id=com.facebook.stella) installed and your glasses paired with it. You can keep your other apps on the phone.
 
-This is a privately signed ARM64 build, package `uk.plexpoint.dotcha`. For updates, install a later APK signed with the same key over this one. Uninstalling clears local settings and sign-in.
+This is a privately signed ARM64 build, package `uk.plexpoint.dotcha`. If you have 1.0.0, install 1.0.1 or newer over it once to get the updater. Uninstalling clears local settings and sign-in.
+
+## Automatic updates
+
+GitHub requires [read access to private releases](https://docs.github.com/en/rest/releases/releases#get-the-latest-release). This setup only affects Dotcha updates. The glasses, camera and calls work independently of GitHub access.
+
+1. Open **Dotcha → Settings → App updates**. Tap **Create a read-only token**. This opens [GitHub’s fine-grained token form](https://github.com/settings/personal-access-tokens/new?name=Dotcha+updates&target_name=JNathan34&description=Read+Dotcha-Android+releases&contents=read) in your browser.
+2. Set the resource owner to **JNathan34**. Choose **Only select repositories → JNathan34/Dotcha-Android**. Under repository permissions choose **Contents → Read-only**. GitHub includes basic metadata access. Keep other permissions off. Set an expiry and generate the token.
+3. Copy the token directly into Dotcha’s masked **Fine-grained token** field. Tap **Connect and check**. Never put it in a chat, issue, release or project file. Clear it from your clipboard afterwards.
+4. Leave **Automatic updates** on. Tap **Allow installs from Dotcha** and enable the Android setting for Dotcha if you want automatic installation. This permission is separate from installing the original APK through My Files. You can also allow update notifications.
+5. Use **Check now** to verify the connection. The current release shows **Dotcha is up to date** and the last check time.
+
+<details>
+<summary>See the update screen</summary>
+<img src="https://github.com/JNathan34/Dotcha-Android/blob/main/docs/screens/updates.png?raw=true" width="320" alt="Release build showing private GitHub setup and automatic updates">
+</details>
+
+Dotcha schedules checks about every six hours on unmetered networks. Samsung power management may delay them. A manual check may use mobile data. The app validates each APK, waits for an idle opportunity, then requests installation. It avoids interrupting calls, the camera and active glasses standby. If [Android requires confirmation](https://developer.android.com/reference/android/content/pm/PackageInstaller.SessionParams#setRequireUserAction(int)), use **Install update**. You can always install the latest signed APK manually over the existing app.
+
+**Expired token or access error** — Generate a replacement with the same repository and read-only permission. To disconnect, choose **Remove update access** in Dotcha and revoke the token in [GitHub settings](https://github.com/settings/personal-access-tokens). Turning off automatic updates leaves manual checks available.
 
 ## Let Meta AI connect Dotcha
 

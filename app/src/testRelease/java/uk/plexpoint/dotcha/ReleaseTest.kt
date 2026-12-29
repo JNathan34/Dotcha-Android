@@ -1,6 +1,7 @@
 package uk.plexpoint.dotcha
 
 import android.graphics.Bitmap
+import android.view.WindowManager
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -18,6 +19,39 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ReleaseTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+    @Test fun privateUpdatesSetupHasNoSavedCredentialAndCannotSubmitInvalidInput() {
+        val app = ui.activity.application as DotchaApp
+        val updates = app.updates
+        assertFalse(updates.connected)
+        assertNull(updates.pending)
+        assertFalse(ui.activity.model.safeToUpdate(false))
+        ui.onNodeWithTag("preferences").performClick()
+        ui.onNodeWithTag("updates").performScrollTo().performClick()
+        ui.onNodeWithTag("sheetUpdates").assertIsDisplayed()
+        ui.onNodeWithTag("createToken").assertIsDisplayed()
+        ui.onNodeWithTag("connectUpdates").assertIsNotEnabled()
+        assertTrue((ui.activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE) != 0)
+        assertTrue(ui.activity.model.safeToUpdate(true))
+        if (android.os.Build.VERSION.SDK_INT == 35) {
+            val file = File("build/screens/16-updates.png")
+            file.parentFile?.mkdirs()
+            val bitmap = ui.onNodeWithTag("sheetUpdates").captureToImage().asAndroidBitmap()
+            file.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+        }
+        ui.onNodeWithTag("updateToken").performTextInput("not-a-token")
+        ui.onNodeWithTag("connectUpdates").assertIsNotEnabled()
+        ui.onNodeWithTag("updateToken").performTextClearance()
+        ui.onNodeWithTag("autoUpdate").performScrollTo().assertIsOn().performClick()
+        assertFalse(updates.enabled)
+        ui.onNodeWithTag("autoUpdate").assertIsOff().performClick()
+        assertTrue(updates.enabled)
+        assertFalse(updates.connected)
+        ui.onNodeWithTag("releasePage").performScrollTo().assertIsDisplayed()
+        ui.runOnIdle { ui.activity.model.back() }
+        ui.onNodeWithTag("sheetSettings").assertIsDisplayed()
+        ui.onNodeWithTag("updateToken").assertDoesNotExist()
+    }
+
     @Test fun freshReleaseCannotEnterDemoOrPlaceACall() {
         val model = ui.activity.model
         assertEquals("uk.plexpoint.dotcha", ui.activity.packageName)

@@ -9,7 +9,10 @@ import subprocess
 import sys
 
 project = Path(__file__).resolve().parents[1]
-apk = Path(sys.argv[1]) if len(sys.argv) > 1 else project / "dist/Dotcha-1.0.0-S24-Ultra.apk"
+build = (project / "app/build.gradle.kts").read_text(encoding="utf-8")
+version = re.search(r'versionName\s*=\s*"([\d.]+)"', build)[1]
+version_code = re.search(r'versionCode\s*=\s*(\d+)', build)[1]
+apk = Path(sys.argv[1]) if len(sys.argv) > 1 else project / f"dist/Dotcha-{version}-S24-Ultra.apk"
 sdk = Path(os.environ.get("ANDROID_HOME", Path.home() / "AppData/Local/Android/Sdk"))
 tools = sdk / "build-tools/36.0.0"
 
@@ -45,6 +48,7 @@ def verify():
     run("zipalign", "-c", "-P", "16", "4")
     info = run("aapt2", "dump", "badging")
     for expected in ("package: name='uk.plexpoint.dotcha'", "application-label:'Dotcha'",
+                     f"versionCode='{version_code}' versionName='{version}'",
                      "launchable-activity: name='uk.plexpoint.dotcha.MainActivity'",
                      "native-code: 'arm64-v8a'", "minSdkVersion:'33'"):
         require(expected in info, "Missing manifest value " + expected)
@@ -52,8 +56,14 @@ def verify():
     permissions = set(re.findall("uses-permission: name='android.permission.([A-Z_]+)'", info))
     permitted = {"RECORD_AUDIO", "BLUETOOTH", "BLUETOOTH_CONNECT", "INTERNET", "ACCESS_NETWORK_STATE",
                  "MODIFY_AUDIO_SETTINGS", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MICROPHONE",
-                 "FOREGROUND_SERVICE_CONNECTED_DEVICE", "POST_NOTIFICATIONS", "WAKE_LOCK"}
+                 "FOREGROUND_SERVICE_CONNECTED_DEVICE", "POST_NOTIFICATIONS", "WAKE_LOCK",
+                 "RECEIVE_BOOT_COMPLETED", "REQUEST_INSTALL_PACKAGES", "UPDATE_PACKAGES_WITHOUT_USER_ACTION"}
     require(permissions == permitted, "Unexpected Android permission list " + repr(permissions ^ permitted))
+    manifest = run("aapt2", "dump", "xmltree", "--file", "AndroidManifest.xml")
+    for component in ("uk.plexpoint.dotcha.ReleaseJob", "uk.plexpoint.dotcha.UpdateResult",
+                      "uk.plexpoint.dotcha.UpdateReplaced", "android.permission.BIND_JOB_SERVICE",
+                      "android.intent.action.MY_PACKAGE_REPLACED"):
+        require(component in manifest, "Missing updater component " + component)
     assets = project / "app/src/main/assets"
     with ZipFile(apk) as archive:
         require(archive.testzip() is None, "CRC check failed")
@@ -78,13 +88,18 @@ def verify():
                 require(sha256(packaged).hexdigest() ==
                         "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498",
                         "Unexpected speech model")
+        release_client = False
         for name in members:
             require(not name.endswith((".p12", ".jks", ".keystore", ".pass", ".mp4", ".wav.orig")),
                     "Unexpected private file or test fixture " + name)
             if name.endswith(".dex"):
                 dex = archive.read(name)
+                release_client |= b"https://api.github.com/repos/JNathan34/Dotcha-Android/releases" in dex
+                require(not re.search(rb'github_pat_[A-Za-z0-9_]{40,}|gh[pousr]_[A-Za-z0-9]{30,}', dex),
+                        "Unexpected GitHub credential in DEX")
                 require(b"rtc_demo" not in dex and b"DEMO01" not in dex and b"dat/mockdevice/MockDeviceKit;" not in dex,
                         "Test simulation present in release code")
+        require(release_client, "Missing release API endpoint in DEX")
         require(len([n for n in members if n.endswith(".wav")]) == 6, "Missing notification cues")
     digest = sha256(apk.read_bytes()).hexdigest()
     require(digest == Path(str(apk) + ".sha256").read_text().strip().split()[0], "Checksum file mismatch")

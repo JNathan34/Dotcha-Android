@@ -80,7 +80,7 @@ fun webFailure(kind: String, code: Int): Failure = when {
 }
 
 enum class Page { Home, Login, Choose, Options, Camera, SavedPhoto, Call }
-enum class Sheet { Settings, Connection, Stats, Recovery, Guide, Calls, Tones, Output }
+enum class Sheet { Settings, Connection, Stats, Recovery, Guide, Calls, Tones, Output, Updates }
 enum class Dialog { Disconnect, HandsFree, AutoHandsFree, Voice, Unregister, ClearHistory, ClearCalls, Register, Permission }
 enum class CallPhase(val title: String) {
     Idle("Ready to call"), Cleanup("Closing previous call"), Audio("Preparing audio"),

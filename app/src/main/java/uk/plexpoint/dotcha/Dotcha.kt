@@ -583,7 +583,7 @@ class Dotcha(val app: DotchaApp) {
         when {
             problem != null -> problem = null
             dialog != null -> dialog = null
-            sheet == Sheet.Guide || sheet == Sheet.Tones || sheet == Sheet.Recovery -> sheet = Sheet.Settings
+            sheet == Sheet.Guide || sheet == Sheet.Tones || sheet == Sheet.Recovery || sheet == Sheet.Updates -> sheet = Sheet.Settings
             sheet != null -> sheet = null
             page == Page.Login -> {
                 val view = browser.web
@@ -596,6 +596,12 @@ class Dotcha(val app: DotchaApp) {
             page == Page.Call -> activity?.moveTaskToBack(true)
             restoring -> cancelLogin()
         }
+    }
+
+    internal fun confirmUpdate(action: Intent): Boolean {
+        val view = activity ?: return false
+        if (!safeToUpdate(true) || view.isFinishing || view.isDestroyed) return false
+        return runCatching { view.startActivity(action) }.isSuccess
     }
 
     fun openSettings() {
