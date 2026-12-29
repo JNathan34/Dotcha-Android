@@ -95,11 +95,18 @@ def verify():
             if name.endswith(".dex"):
                 dex = archive.read(name)
                 release_client |= b"https://api.github.com/repos/JNathan34/Dotcha-Android/releases" in dex
+                require(not any(marker in dex for marker in (
+                    b"github.com/settings/personal-access-tokens", b"github_pat_",
+                    b"Create a read-only token", b"Private GitHub access", b"Fine-grained token",
+                    b"uk/plexpoint/dotcha/AndroidUpdateAccess;", b"uk/plexpoint/dotcha/UpdateAccess;"
+                )), "Obsolete private release setup in DEX")
                 require(not re.search(rb'github_pat_[A-Za-z0-9_]{40,}|gh[pousr]_[A-Za-z0-9]{30,}', dex),
                         "Unexpected GitHub credential in DEX")
                 require(b"rtc_demo" not in dex and b"DEMO01" not in dex and b"dat/mockdevice/MockDeviceKit;" not in dex,
                         "Test simulation present in release code")
         require(release_client, "Missing release API endpoint in DEX")
+        require(b"Fine-grained token" not in archive.read("assets/android-strings.json"),
+                "Obsolete private update fields in bundled translations")
         require(len([n for n in members if n.endswith(".wav")]) == 6, "Missing notification cues")
     digest = sha256(apk.read_bytes()).hexdigest()
     require(digest == Path(str(apk) + ".sha256").read_text().strip().split()[0], "Checksum file mismatch")

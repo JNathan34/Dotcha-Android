@@ -1,4 +1,4 @@
-# Publish an already built, tested and signed personal release. Run under PowerShell 7.
+# Publish an already built, tested and signed Dotcha release. Run under PowerShell 7.
 # No accounts, tokens, signing keys or environment files belong in the project.
 #Requires -Version 7.0
 [CmdletBinding()]
@@ -68,7 +68,7 @@ try {
     if (!$credentials.password -or $credentials.username -cne $owner) { throw 'Sign in with Git Credential Manager first.' }
     $headers = @{Authorization="Bearer $($credentials.password)"; Accept='application/vnd.github+json'; 'User-Agent'='Dotcha-Release'; 'X-GitHub-Api-Version'='2022-11-28'}
     $repo = Invoke-RestMethod -Headers $headers -Uri $api
-    if ($repo.id -ne 1516755158 -or !$repo.private -or $repo.full_name -cne $project -or !$repo.permissions.push) { throw 'Unexpected GitHub target.' }
+    if ($repo.id -ne 1516755158 -or $repo.visibility -cne 'public' -or $repo.full_name -cne $project -or !$repo.permissions.push) { throw 'Unexpected GitHub target.' }
     $head = Invoke-RestMethod -Headers $headers -Uri "$api/git/ref/heads/main"
     if ($head.object.sha -cne $commit) { throw 'The remote branch changed.' }
     $all = @(Invoke-RestMethod -Headers $headers -Uri "$api/releases?per_page=100" | ForEach-Object { $_ })

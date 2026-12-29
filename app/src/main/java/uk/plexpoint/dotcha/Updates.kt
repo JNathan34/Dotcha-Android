@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.os.storage.StorageManager
+import android.util.AtomicFile
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -22,10 +23,11 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.security.KeyStore
 
 internal enum class UpdatePhase {
-    Setup, Idle, Checking, Downloading, Current, Ready, Staging, Installing, Approval,
-    Access, Invalid, Offline, Full, Failed, KeyError, Deferred
+    Idle, Checking, Downloading, Current, Ready, Staging, Installing, Approval,
+    Unavailable, RateLimited, Invalid, Offline, Full, Failed, Deferred
 }
 
 internal fun Dotcha.safeToUpdate(manual: Boolean): Boolean =
@@ -38,7 +40,6 @@ internal fun Dotcha.safeToUpdate(manual: Boolean): Boolean =
 internal class Updates(
     private val app: DotchaApp,
     private val feed: UpdateFeed = GithubReleases(),
-    private val access: UpdateAccess = AndroidUpdateAccess(app),
     private val installer: UpdateInstaller = AndroidUpdateInstaller(app),
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
     private val isRelease: Boolean = !BuildConfig.DEBUG,
@@ -54,8 +55,6 @@ internal class Updates(
     private var session = prefs.getInt("session", -1)
     var enabled by mutableStateOf(prefs.getBoolean("automatic", true))
         private set
-    var connected by mutableStateOf(access.connected)
-        private set
     var allowed by mutableStateOf(installer.permitted())
         private set
     var lastChecked by mutableLongStateOf(prefs.getLong("checked", 0L))
@@ -69,15 +68,35 @@ internal class Updates(
     var phase by mutableStateOf(idlePhase())
         private set
     val busy get() = phase in setOf(UpdatePhase.Checking, UpdatePhase.Downloading, UpdatePhase.Staging, UpdatePhase.Installing)
-    private val available get() = isRelease && connected && enabled && !prefs.getBoolean("accessLost", false)
+    private val available get() = isRelease && enabled
 
     init {
+        if (isRelease && !prefs.getBoolean("publicFeed", false)) migrateToPublicReleases()
         partial.delete()
         if (pending == null) {
             clearDownload()
         } else if (session >= 0) {
             // If the process was killed after commit, never enter a repeated automatic install loop.
             phase = UpdatePhase.Approval
+        }
+    }
+
+    /** 1.0.1 stored private-release access separately. Discard it without reading or sending it.
+     * Keep the user's automatic-update switch, ChatGPT session and glasses configuration. */
+    private fun migrateToPublicReleases() {
+        val legacy = File(app.noBackupFilesDir, "release-access.bin")
+        val hadAccess = legacy.exists() || prefs.contains("accessLost") || prefs.contains("checked")
+        AtomicFile(legacy).delete()
+        prefs.edit {
+            remove("accessLost")
+            remove("attempt")
+            putBoolean("publicFeed", true)
+        }
+        if (hadAccess) scope.launch(Dispatchers.IO) {
+            runCatching {
+                val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+                if (store.containsAlias("dotcha.release.read.v1")) store.deleteEntry("dotcha.release.read.v1")
+            }
         }
     }
 
@@ -88,9 +107,7 @@ internal class Updates(
     }.getOrNull()
 
     private fun idlePhase(): UpdatePhase = when {
-        prefs.getBoolean("accessLost", false) -> UpdatePhase.Access
         pending != null -> if (prefs.getString("hold", null) == pending?.sha256) UpdatePhase.Approval else UpdatePhase.Ready
-        !connected -> UpdatePhase.Setup
         lastChecked > 0 && prefs.getInt("checkedBuild", 0) == BuildConfig.VERSION_CODE -> UpdatePhase.Current
         else -> UpdatePhase.Idle
     }
@@ -112,7 +129,7 @@ internal class Updates(
             stopSession()
             phase = idlePhase()
         }
-        if (connected) schedule()
+        schedule()
         requestIdleTime()
         automaticCheck()
     }
@@ -149,19 +166,6 @@ internal class Updates(
         }
     }
 
-    fun forget() {
-        if (phase == UpdatePhase.Installing) return
-        operation?.cancel()
-        connected = false
-        access.forget()
-        stopSession()
-        clearDownload()
-        lastChecked = 0
-        prefs.edit { remove("checked"); remove("checkedBuild"); remove("attempt"); remove("accessLost") }
-        phase = UpdatePhase.Setup
-        schedule()
-    }
-
     private fun stopSession() {
         if (session >= 0) installer.abandon(session)
         session = -1
@@ -176,35 +180,15 @@ internal class Updates(
         app.updateNotice(null)
     }
 
-    fun connect(value: String): Job? {
-        val token = value.trim()
-        if (!isFineGrained(token)) { phase = UpdatePhase.Access; return null }
-        return check(replacement = token)
-    }
-
     fun checkNow(): Job? = check()
 
-    private fun check(automatic: Boolean = false, replacement: String? = null): Job? {
+    private fun check(automatic: Boolean = false): Job? {
         if (!isRelease || busy || operation?.isCompleted == false || (automatic && !available)) return null
         phase = UpdatePhase.Checking
         progress = 0
         prefs.edit { putLong("attempt", now()) }
         return run {
-            val (token, latest) = withContext(Dispatchers.IO) {
-                val token = replacement ?: access.read()
-                token to feed.latest(token)
-            }
-            if (replacement != null) {
-                try {
-                    // Only persist access after the private release endpoint actually accepts it.
-                    access.save(token)
-                } catch (_: Exception) {
-                    phase = UpdatePhase.KeyError
-                    return@run
-                }
-                connected = true
-            }
-            prefs.edit { remove("accessLost") }
+            val latest = withContext(Dispatchers.IO) { feed.latest() }
             schedule()
             if (!latest.newerThan(BuildConfig.VERSION_NAME)) {
                 stopSession()
@@ -225,7 +209,7 @@ internal class Updates(
                         }.getOrDefault(0L)
                         if (maxOf(allocatable, app.noBackupFilesDir.usableSpace) < 2 * latest.size + 16 * 1024 * 1024)
                             throw UpdateStorageFull()
-                        feed.download(latest, token, partial) {
+                        feed.download(latest, partial) {
                             if (automatic && !unmetered()) throw java.io.IOException()
                             progress = it
                         }
@@ -336,13 +320,12 @@ internal class Updates(
         } catch (e: CancellationException) {
             phase = idlePhase()
             throw e
-        } catch (_: AccessRequired) {
-            phase = UpdatePhase.Access
-            if (connected) {
-                prefs.edit { putBoolean("accessLost", true) }
-                schedule()
-                app.updateNotice(tr("Reconnect GitHub to resume automatic updates."))
-            }
+        } catch (_: ReleaseUnavailable) {
+            // Never offer a withdrawn asset and never disable the scheduled checks.
+            clearDownload()
+            phase = UpdatePhase.Unavailable
+        } catch (_: ReleaseRateLimited) {
+            phase = UpdatePhase.RateLimited
         } catch (_: InvalidRelease) {
             clearDownload()
             phase = UpdatePhase.Invalid

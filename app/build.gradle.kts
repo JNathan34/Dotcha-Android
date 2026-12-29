@@ -18,8 +18,8 @@ android {
         applicationId = "uk.plexpoint.dotcha"
         minSdk = 33
         targetSdk = 36
-        versionCode = 52
-        versionName = "1.0.1"
+        versionCode = 53
+        versionName = "1.0.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         val metaAppId = local.getProperty("mwdat_application_id", "0").ifBlank { "0" }
         buildConfigField("boolean", "META_DEVELOPMENT", (metaAppId == "0").toString())

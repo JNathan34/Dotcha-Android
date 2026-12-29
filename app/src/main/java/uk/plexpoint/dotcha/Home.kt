@@ -33,7 +33,7 @@ fun DotchaRoot(m: Dotcha) {
         val login = m.page == Page.Login
         val web = m.browser.web
         val palette = colors
-        val secure = !m.simulated && (login || m.sheet == Sheet.Updates || m.page == Page.SavedPhoto || m.page == Page.Call ||
+        val secure = !m.simulated && (login || m.page == Page.SavedPhoto || m.page == Page.Call ||
             m.page == Page.Camera || m.page == Page.Choose)
         SideEffect {
             activity?.let {

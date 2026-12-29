@@ -11,18 +11,14 @@ import java.security.MessageDigest
 import javax.net.ssl.HttpsURLConnection
 
 internal const val RELEASE_PAGE = "https://github.com/JNathan34/Dotcha-Android/releases/latest"
-internal const val TOKEN_PAGE = "https://github.com/settings/personal-access-tokens/new" +
-    "?name=Dotcha+updates&target_name=JNathan34&description=Read+Dotcha-Android+releases&contents=read"
 internal const val RELEASES_API = "https://api.github.com/repos/JNathan34/Dotcha-Android/releases"
 private const val MAX_APK = 256L * 1024 * 1024
 private const val MAX_JSON = 512 * 1024
 
-internal class AccessRequired : IOException()
+internal class ReleaseUnavailable : IOException()
+internal class ReleaseRateLimited : IOException()
 internal class InvalidRelease : IOException()
 internal class UpdateStorageFull : IOException()
-
-internal fun isFineGrained(value: String) =
-    value.matches(Regex("github_pat_[A-Za-z0-9_]{40,180}"))
 
 /** We only consume stable x.y.z builds. GitHub tag order and timestamps cannot authorize a downgrade. */
 internal data class ReleaseApk(val version: String, val id: Long, val size: Long, val sha256: String) {
@@ -74,17 +70,17 @@ internal data class ReleaseApk(val version: String, val id: Long, val size: Long
 }
 
 internal interface UpdateFeed {
-    fun latest(token: String): ReleaseApk
-    suspend fun download(apk: ReleaseApk, token: String, target: File, onProgress: (Int) -> Unit)
+    fun latest(): ReleaseApk
+    suspend fun download(apk: ReleaseApk, target: File, onProgress: (Int) -> Unit)
 }
 
-/** Direct GitHub REST requests only. No server-provided metadata URL ever receives credentials. */
+/** Public releases only. Both REST calls and the single allowed asset redirect are anonymous. */
 internal class GithubReleases(
     private val connect: (URI) -> HttpsURLConnection = { it.toURL().openConnection() as HttpsURLConnection }
 ) : UpdateFeed {
-    private fun open(uri: URI, token: String?, binary: Boolean): HttpsURLConnection {
+    private fun open(uri: URI, binary: Boolean, redirect: Boolean = false): HttpsURLConnection {
         if (uri.scheme != "https" || uri.userInfo != null || uri.port != -1 || uri.fragment != null ||
-            (if (token != null) uri.host != "api.github.com"
+            (if (!redirect) uri.host != "api.github.com"
              else uri.host !in setOf("release-assets.githubusercontent.com", "objects.githubusercontent.com"))) {
             throw InvalidRelease()
         }
@@ -96,23 +92,21 @@ internal class GithubReleases(
             setRequestProperty("User-Agent", "Dotcha-Android")
             setRequestProperty("Accept-Encoding", "identity")
             setRequestProperty("Accept", if (binary) "application/octet-stream" else "application/vnd.github+json")
-            if (token != null) {
-                setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
-                if (token.isNotBlank()) setRequestProperty("Authorization", "Bearer $token")
-            }
+            if (!redirect) setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
         }
     }
 
     private fun response(http: HttpsURLConnection): Int = when (val code = http.responseCode) {
         200, 302 -> code
-        401, 404 -> throw AccessRequired()
+        401, 404 -> throw ReleaseUnavailable()
+        429 -> throw ReleaseRateLimited()
         403 -> if (http.getHeaderField("X-RateLimit-Remaining") == "0" || http.getHeaderField("Retry-After") != null)
-            throw IOException() else throw AccessRequired()
+            throw ReleaseRateLimited() else throw ReleaseUnavailable()
         else -> throw IOException()
     }
 
-    override fun latest(token: String): ReleaseApk {
-        val http = open(URI("$RELEASES_API/latest"), token, false)
+    override fun latest(): ReleaseApk {
+        val http = open(URI("$RELEASES_API/latest"), binary = false)
         try {
             if (response(http) != 200 || http.contentLengthLong > MAX_JSON) throw InvalidRelease()
             val text = http.inputStream.use { input ->
@@ -130,14 +124,13 @@ internal class GithubReleases(
         } finally { http.disconnect() }
     }
 
-    override suspend fun download(apk: ReleaseApk, token: String, target: File, onProgress: (Int) -> Unit) {
-        var http = open(URI(apk.apiUrl), token, true)
+    override suspend fun download(apk: ReleaseApk, target: File, onProgress: (Int) -> Unit) {
+        var http = open(URI(apk.apiUrl), binary = true)
         try {
             if (response(http) == 302) {
                 val location = http.getHeaderField("Location") ?: throw InvalidRelease()
                 http.disconnect()
-                // The short-lived asset URL carries its own access. Never forward a GitHub token.
-                http = open(URI(location), null, true)
+                http = open(URI(location), binary = true, redirect = true)
                 if (response(http) != 200) throw InvalidRelease()
             }
             if (http.contentLengthLong >= 0 && http.contentLengthLong != apk.size) throw InvalidRelease()

@@ -23,7 +23,7 @@ Write `dist\VERIFICATION.txt` with the full commit ID, lowercase SHA-256 digests
 
 ## Publish
 
-Use the exact version in the build file. Set the notes to the changes in this release. The helper checks the local artifacts first. With `-Publish` it additionally verifies the private repository ID and remote branch, creates or resumes a matching draft and compares GitHub's SHA-256 digests and file sizes with all seven local assets.
+Use the exact version in the build file. Set the notes to the changes in this release. The helper checks the local artifacts first. With `-Publish` it additionally verifies the public repository ID and remote branch, creates or resumes a matching draft and compares GitHub's SHA-256 digests and file sizes with all seven local assets.
 
 ```powershell
 $version = [regex]::Match((Get-Content .\app\build.gradle.kts -Raw), 'versionName\s*=\s*"([\d.]+)"').Groups[1].Value
@@ -32,11 +32,11 @@ $notes = Read-Host 'Release notes'
 .\tools\Publish-Release.ps1 -Version $version -Notes $notes -Publish
 ```
 
-The script uses Git Credential Manager for publication. The updater on the phone needs only read access to this repository. The APK and ZIP checksums, signed installer build, deterministic sources, setup guide, USB helper and verification report are available in Releases.
+The script uses Git Credential Manager for publication. The phone reads public release metadata and assets anonymously. Only publication uses a GitHub sign-in. The APK and ZIP checksums, signed installer build, deterministic sources, setup guide, USB helper and verification report are available in Releases.
 
 ## Verify delivery
 
 - Check that the version tag points at the intended commit and that the new release is marked **Latest**.
-- Download the release APK again and compare the checksum with the local signed build. The signing certificate SHA-256 must be `568f4f3b815b03a11b04b9831fdd3d4cfa2ce79a05811cb066e62fb613254f6d`.
+- Download the release APK while signed out and compare the checksum with the local signed build. The signing certificate SHA-256 must be `568f4f3b815b03a11b04b9831fdd3d4cfa2ce79a05811cb066e62fb613254f6d`.
 - The Android client accepts exactly one uploaded asset named `Dotcha-X.Y.Z-S24-Ultra.apk` with a SHA-256 digest in the GitHub API. It ignores drafts and prereleases. The package, numeric version, higher Android version code and signing certificate are checked again before installation.
 - Check the new release on the phone using **Settings → App updates → Check now**. If the build has a problem, publish a corrected build with a higher version and code. Keep already published versions intact.

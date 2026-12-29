@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.pm.PackageInstaller
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.coroutineScope
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,7 +24,6 @@ class UpdatesTest {
     private val sample = ByteArray(128) { it.toByte() }
     private val latest = ReleaseApk("2.0.0", 501, sample.size.toLong(),
         MessageDigest.getInstance("SHA-256").digest(sample).toHexString())
-    private val token = "github_pat_" + "t".repeat(64)
     private var allow = true
     private var active = false
     private var unmetered = true
@@ -39,21 +39,13 @@ class UpdatesTest {
     private var stagingChange: () -> Unit = {}
     private var downloadChange: () -> Unit = {}
     private var invalid = false
-    private val access = object : UpdateAccess {
-        var saved = ""
-        override val connected get() = saved.isNotEmpty()
-        override fun read() = saved
-        override fun save(value: String) { saved = value }
-        override fun forget() { saved = "" }
-    }
     private val feed = object : UpdateFeed {
-        override fun latest(token: String): ReleaseApk {
+        override fun latest(): ReleaseApk {
             requests++
             failure?.let { throw it }
-            if (token != this@UpdatesTest.token) throw AccessRequired()
             return release
         }
-        override suspend fun download(apk: ReleaseApk, token: String, target: File, onProgress: (Int) -> Unit) {
+        override suspend fun download(apk: ReleaseApk, target: File, onProgress: (Int) -> Unit) {
             downloads++
             downloadChange()
             copyVerified(sample.inputStream(), apk, target, onProgress)
@@ -75,25 +67,67 @@ class UpdatesTest {
         override fun abandon(id: Int) { abandon = id }
     }
 
-    @Test fun initialAccessDoesNotRunAJobOrWriteAnUnverifiedToken() = runBlocking {
-        val state = Updates(app, feed, access, installer, this, true, { unmetered }, { !active }, { time })
-        state.foreground()
-        assertNull(jobs.getPendingJob(UPDATE_JOB))
+    @Test fun firstLaunchChecksAndSchedulesBeforeOpeningSettings() = runBlocking {
+        release = latest.copy(version = BuildConfig.VERSION_NAME)
+        val state = coroutineScope {
+            Updates(app, feed, installer, this, true, { unmetered }, { !active }, { time }).also { it.foreground() }
+        }
+        assertTrue(state.enabled)
+        assertEquals(1, requests)
+        assertEquals(0, downloads)
+        assertNotNull(jobs.getPendingJob(UPDATE_JOB))
+        assertEquals(UpdatePhase.Current, state.phase)
         assertNull(state.automaticCheck())
-        assertEquals(0, requests)
-        assertNull(state.connect("unrelated credential"))
-        state.connect("github_pat_" + "x".repeat(70))!!.join()
-        assertEquals(UpdatePhase.Access, state.phase)
-        assertFalse(access.connected)
+    }
+
+    @Test fun migratingDiscardsOldAccessAndClearsThePrivateFeedFailure() = runBlocking {
+        val old = File(app.noBackupFilesDir, "release-access.bin")
+        val untouched = File(app.noBackupFilesDir, "keep.txt")
+        old.writeText("obsolete")
+        untouched.writeText("unchanged")
+        val prefs = app.getSharedPreferences("dotcha-updates", Context.MODE_PRIVATE)
+        prefs.edit().putBoolean("accessLost", true).putLong("attempt", time).apply()
+        val state = Updates(app, feed, installer, this, true, { unmetered }, { !active }, { time })
+        assertFalse(old.exists())
+        assertEquals("unchanged", untouched.readText())
+        assertFalse(prefs.contains("accessLost"))
+        state.automaticCheck()!!.join()
+        assertEquals(1, downloads)
+        assertEquals(1, committed)
+        assertEquals(UpdatePhase.Installing, state.phase)
+    }
+
+    @Test fun existingOptOutSurvivesMigrationAndManualCheckRemainsAvailable() = runBlocking {
+        val prefs = app.getSharedPreferences("dotcha-updates", Context.MODE_PRIVATE)
+        prefs.edit().putBoolean("automatic", false).putBoolean("accessLost", true).apply()
+        val state = Updates(app, feed, installer, this, true, { unmetered }, { !active }, { time })
+        state.foreground()
+        assertNull(state.automaticCheck())
         assertNull(jobs.getPendingJob(UPDATE_JOB))
+        assertEquals(0, requests)
+        state.checkNow()!!.join()
+        assertEquals(UpdatePhase.Ready, state.phase)
+        assertFalse(state.enabled)
         assertEquals(-1, committed)
     }
 
+    @Test fun offlineFirstLaunchSchedulesWithoutAnySetupAndRetriesOnUnmeteredInternet() = runBlocking {
+        unmetered = false
+        val state = Updates(app, feed, installer, this, true, { unmetered }, { !active }, { time })
+        state.foreground()
+        assertNotNull(jobs.getPendingJob(UPDATE_JOB))
+        assertEquals(0, requests)
+        assertEquals(UpdatePhase.Idle, state.phase)
+        unmetered = true
+        state.automaticCheck()!!.join()
+        assertEquals(1, requests)
+        assertEquals(1, committed)
+    }
+
     @Test fun checksAnOlderAndCurrentBuildWithoutDownloadingEither() = runBlocking {
-        val state = Updates(app, feed, access, installer, this, true, { unmetered }, { !active }, { time })
+        val state = Updates(app, feed, installer, this, true, { unmetered }, { !active }, { time })
         release = latest.copy(version = "1.0.0")
-        state.connect(token)!!.join()
-        assertTrue(access.connected)
+        state.checkNow()!!.join()
         assertTrue(state.enabled)
         assertEquals(UpdatePhase.Current, state.phase)
         val job = jobs.getPendingJob(UPDATE_JOB)!!
@@ -113,22 +147,18 @@ class UpdatesTest {
         state.automatic(false)
         assertNull(jobs.getPendingJob(UPDATE_JOB))
         assertNull(state.automaticCheck())
-        state.forget()
-        assertFalse(access.connected)
-        assertEquals(UpdatePhase.Setup, state.phase)
     }
 
     @Test fun verifiedReleaseDownloadsOnceSurvivesRelaunchAndWaitsUntilIdle() = runBlocking {
-        access.save(token)
         active = true
-        val first = Updates(app, feed, access, installer, this, true, { unmetered }, { !active }, { time })
+        val first = Updates(app, feed, installer, this, true, { unmetered }, { !active }, { time })
         first.automaticCheck()!!.join()
         assertEquals(UpdatePhase.Ready, first.phase)
         assertEquals(latest, first.pending)
         assertEquals(100, first.progress)
         assertEquals(1, validating)
         assertEquals(-1, committed)
-        val second = Updates(app, feed, access, installer, this, true, { unmetered }, { !active }, { time })
+        val second = Updates(app, feed, installer, this, true, { unmetered }, { !active }, { time })
         assertEquals(latest, second.pending)
         active = false
         time += UPDATE_INTERVAL
@@ -146,22 +176,21 @@ class UpdatesTest {
     }
 
     @Test fun activationDuringStagingAbandonsTheUncommittedSession() = runBlocking {
-        access.save(token)
         stagingChange = { active = true }
-        val state = Updates(app, feed, access, installer, this, true, { unmetered }, { !active }, { time })
+        val state = Updates(app, feed, installer, this, true, { unmetered }, { !active }, { time })
         state.automaticCheck()!!.join()
         assertEquals(1, abandon)
         assertEquals(-1, committed)
         assertEquals(UpdatePhase.Deferred, state.phase)
         assertEquals(latest, state.pending)
-        state.forget()
-        assertFalse(File(app.noBackupFilesDir, "release.apk").exists())
+        state.automatic(false)
         assertNull(jobs.getPendingJob(UPDATE_JOB))
+        assertNull(jobs.getPendingJob(IDLE_UPDATE_JOB))
     }
 
     @Test fun scheduledIdleCheckVerifiesTheReleaseIsStillLiveBeforeInstalling() = runBlocking {
-        val state = Updates(app, feed, access, installer, this, true, { unmetered }, { !active }, { time })
-        state.connect(token)!!.join()
+        val state = Updates(app, feed, installer, this, true, { unmetered }, { !active }, { time })
+        state.checkNow()!!.join()
         assertEquals(UpdatePhase.Ready, state.phase)
         assertTrue(jobs.getPendingJob(IDLE_UPDATE_JOB)!!.isRequireDeviceIdle)
         active = true
@@ -177,8 +206,8 @@ class UpdatesTest {
     }
 
     @Test fun appWaitsForIdleAndReusesTheVerifiedDownloadBeforeTheNextPeriod() = runBlocking {
-        val state = Updates(app, feed, access, installer, this, true, { unmetered }, { !active }, { time })
-        state.connect(token)!!.join()
+        val state = Updates(app, feed, installer, this, true, { unmetered }, { !active }, { time })
+        state.checkNow()!!.join()
         assertNull(state.automaticCheck())
         state.automaticCheck(idle = true)!!.join()
         assertEquals(1, committed)
@@ -187,9 +216,8 @@ class UpdatesTest {
     }
 
     @Test fun switchingToMeteredDataCancelsAnAutomaticDownload() = runBlocking {
-        access.save(token)
         downloadChange = { unmetered = false }
-        val state = Updates(app, feed, access, installer, this, true, { unmetered }, { !active }, { time })
+        val state = Updates(app, feed, installer, this, true, { unmetered }, { !active }, { time })
         state.automaticCheck()!!.join()
         assertEquals(UpdatePhase.Offline, state.phase)
         assertNull(state.pending)
@@ -203,9 +231,8 @@ class UpdatesTest {
     }
 
     @Test fun missingPermissionAndAndroidConfirmationNeverCauseRepeatedInstallPrompts() = runBlocking {
-        access.save(token)
         allow = false
-        val state = Updates(app, feed, access, installer, this, true, { unmetered }, { !active }, { time })
+        val state = Updates(app, feed, installer, this, true, { unmetered }, { !active }, { time })
         state.automaticCheck()!!.join()
         assertEquals(UpdatePhase.Ready, state.phase)
         assertEquals(0, staged)
@@ -229,9 +256,8 @@ class UpdatesTest {
     }
 
     @Test fun invalidPackageOrDigestCanNeverReachTheInstaller() = runBlocking {
-        access.save(token)
         invalid = true
-        val state = Updates(app, feed, access, installer, this, true, { unmetered }, { !active }, { time })
+        val state = Updates(app, feed, installer, this, true, { unmetered }, { !active }, { time })
         state.automaticCheck()!!.join()
         assertEquals(UpdatePhase.Invalid, state.phase)
         assertNull(state.pending)
@@ -244,29 +270,34 @@ class UpdatesTest {
         assertFalse(File(app.noBackupFilesDir, "release.part.apk").exists())
     }
 
-    @Test fun transportFailureExpirationAndRecoveryRemainDistinct() = runBlocking {
-        access.save(token)
-        val state = Updates(app, feed, access, installer, this, true, { unmetered }, { !active }, { time })
+    @Test fun publicFeedRecoversWithoutLosingItsScheduleOrNeedingAnAccount() = runBlocking {
+        unmetered = false
+        val state = Updates(app, feed, installer, this, true, { unmetered }, { !active }, { time })
+        state.foreground()
+        unmetered = true
         failure = IOException()
         state.automaticCheck()!!.join()
         assertEquals(UpdatePhase.Offline, state.phase)
         assertEquals(0L, state.lastChecked)
-        failure = AccessRequired()
+        failure = ReleaseUnavailable()
         state.checkNow()!!.join()
-        assertEquals(UpdatePhase.Access, state.phase)
-        assertNull(jobs.getPendingJob(UPDATE_JOB))
+        assertEquals(UpdatePhase.Unavailable, state.phase)
+        assertNotNull(jobs.getPendingJob(UPDATE_JOB))
+        failure = ReleaseRateLimited()
+        state.checkNow()!!.join()
+        assertEquals(UpdatePhase.RateLimited, state.phase)
+        assertTrue(state.enabled)
+        assertNotNull(jobs.getPendingJob(UPDATE_JOB))
         time += UPDATE_INTERVAL
-        assertNull(state.automaticCheck())
         failure = null
         release = latest.copy(version = BuildConfig.VERSION_NAME)
-        state.connect(token)!!.join()
+        state.automaticCheck()!!.join()
         assertEquals(UpdatePhase.Current, state.phase)
         assertNotNull(jobs.getPendingJob(UPDATE_JOB))
     }
 
     @Test fun debugBuildCannotScheduleDownloadOrCommitPersonalReleases() = runBlocking {
-        access.save(token)
-        val state = Updates(app, feed, access, installer, this, false, { unmetered }, { !active }, { time })
+        val state = Updates(app, feed, installer, this, false, { unmetered }, { !active }, { time })
         state.foreground()
         assertNull(state.checkNow())
         assertNull(state.automaticCheck())

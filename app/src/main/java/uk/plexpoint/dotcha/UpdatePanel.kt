@@ -6,17 +6,11 @@ import android.content.pm.PackageManager
 import android.provider.Settings
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import kotlinx.coroutines.launch
@@ -24,7 +18,6 @@ import java.text.DateFormat
 import java.util.Date
 
 internal fun Updates.description(): String = when (phase) {
-    UpdatePhase.Setup -> tr("Connect GitHub for private releases.")
     UpdatePhase.Idle -> tr("Ready to check for updates.")
     UpdatePhase.Current -> tr("Dotcha is up to date.")
     UpdatePhase.Checking -> tr("Checking GitHub…")
@@ -33,12 +26,12 @@ internal fun Updates.description(): String = when (phase) {
     UpdatePhase.Staging -> tr("Verifying the installation…")
     UpdatePhase.Installing -> tr("Waiting for Android to finish installing.")
     UpdatePhase.Approval -> tr("Android needs your confirmation. Tap Install update to continue.")
-    UpdatePhase.Access -> tr("Check the token, its expiry and read access to Dotcha-Android.")
+    UpdatePhase.Unavailable -> tr("The release is unavailable. Try again later.")
+    UpdatePhase.RateLimited -> tr("GitHub is busy. Try again later.")
     UpdatePhase.Invalid -> tr("Update verification failed. The installed app is unchanged.")
     UpdatePhase.Offline -> tr("Couldn’t reach GitHub. Check your connection and try again.")
     UpdatePhase.Full -> tr("Free up some storage and try again.")
     UpdatePhase.Failed -> tr("Android couldn’t install the update. Check installation permissions or open GitHub Releases.")
-    UpdatePhase.KeyError -> tr("Couldn’t protect the token on this device. Reconnect GitHub.")
     UpdatePhase.Deferred -> tr("Finish your call or camera session before installing.")
 }
 
@@ -46,12 +39,8 @@ internal fun Updates.description(): String = when (phase) {
 internal fun UpdatesPanel(m: Dotcha) {
     val updates = m.app.updates
     val activity = LocalActivity.current as? MainActivity
-    val focus = LocalFocusManager.current
     val scope = rememberCoroutineScope()
-    // Never save the field in instance state or display a saved token.
-    var token by remember { mutableStateOf("") }
     val pending = updates.pending
-    val canConnect = !updates.connected || updates.phase == UpdatePhase.Access || updates.phase == UpdatePhase.KeyError
     fun open(intent: Intent) {
         runCatching { activity?.startActivity(intent) }.onFailure { m.openSettings() }
     }
@@ -76,42 +65,9 @@ internal fun UpdatesPanel(m: Dotcha) {
                 Spacer(Modifier.height(6.dp))
             }
         }
-        if (updates.connected && !canConnect) {
-            DividerLine()
-            RowAction(tr("Check now"), Modifier.testTag("checkUpdates"), Symbol.Retry, enabled = !updates.busy) {
-                updates.checkNow()
-            }
-        }
-    }
-    if (canConnect) {
-        Section(tr("Private GitHub access"),
-            tr("Dotcha verifies access before saving the token on this phone with Android Keystore.")) {
-            Note(tr("Choose “Only select repositories”, select Dotcha-Android and set “Contents” to “Read-only”."),
-                Modifier.padding(vertical = 10.dp))
-            DividerLine()
-            RowAction(tr("Create a read-only token"), Modifier.testTag("createToken"), Symbol.External) {
-                open(Intent(Intent.ACTION_VIEW, TOKEN_PAGE.toUri()))
-            }
-            OutlinedTextField(
-                value = token, onValueChange = { token = it.trim().take(200) },
-                modifier = Modifier.fillMaxWidth().testTag("updateToken"),
-                label = { Label(tr("Fine-grained token"), size = 14, color = colors.detail) },
-                enabled = !updates.busy,
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.ink),
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
-                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = colors.ink,
-                    unfocusedBorderColor = colors.detail, cursorColor = colors.ink)
-            )
-            Spacer(Modifier.height(12.dp))
-            Action(tr("Connect and check"), Modifier.fillMaxWidth().testTag("connectUpdates"),
-                enabled = isFineGrained(token), busy = updates.busy, compact = true) {
-                focus.clearFocus()
-                updates.connect(token)
-                token = ""
-            }
-            Spacer(Modifier.height(8.dp))
+        DividerLine()
+        RowAction(tr("Check now"), Modifier.testTag("checkUpdates"), Symbol.Retry, enabled = !updates.busy) {
+            updates.checkNow()
         }
     }
     Section(tr("Downloads and installation"), tr("Manual checks can download the APK using mobile data.")) {
@@ -143,13 +99,6 @@ internal fun UpdatesPanel(m: Dotcha) {
     Section("GitHub") {
         RowAction(tr("Open GitHub Releases"), Modifier.testTag("releasePage"), Symbol.External) {
             open(Intent(Intent.ACTION_VIEW, RELEASE_PAGE.toUri()))
-        }
-        if (updates.connected) {
-            DividerLine()
-            TextAction(tr("Remove update access"), danger = true, enabled = !updates.busy) {
-                updates.forget()
-                token = ""
-            }
         }
     }
 }

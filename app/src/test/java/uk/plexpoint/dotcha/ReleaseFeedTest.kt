@@ -16,7 +16,6 @@ import java.net.URI
 import java.net.URL
 import java.security.MessageDigest
 import java.security.cert.Certificate
-import javax.crypto.KeyGenerator
 import javax.net.ssl.HttpsURLConnection
 
 @RunWith(RobolectricTestRunner::class)
@@ -105,7 +104,7 @@ class ReleaseFeedTest {
         override fun connect() {}
     }
 
-    @Test fun authorizationStaysOnGithubAndTheCdnReceivesOnlyTheSignedUrl() {
+    @Test fun allRequestsIncludingApiAndAssetRedirectAreAnonymous() {
         val requests = mutableListOf<Http>()
         val cdn = "https://release-assets.githubusercontent.com/release/test?example=1"
         val feed = GithubReleases { uri ->
@@ -116,51 +115,52 @@ class ReleaseFeedTest {
                 else -> error("Unexpected connection")
             }.also { requests += it }
         }
-        val apk = feed.latest("fixture")
-        runBlocking { feed.download(apk, "fixture", file) {} }
+        val apk = feed.latest()
+        runBlocking { feed.download(apk, file) {} }
         assertEquals(3, requests.size)
-        for (http in requests.take(2)) assertEquals("Bearer fixture", http.getRequestProperty("Authorization"))
-        assertNull(requests.last().getRequestProperty("Authorization"))
+        for (http in requests) {
+            assertNull(http.getRequestProperty("Authorization"))
+            assertNull(http.getRequestProperty("Cookie"))
+            assertNull(http.url.userInfo)
+        }
+        assertEquals("application/vnd.github+json", requests.first().getRequestProperty("Accept"))
+        assertEquals("application/octet-stream", requests.last().getRequestProperty("Accept"))
         assertTrue(requests.all { it.closed && !it.instanceFollowRedirects && !it.useCaches })
         assertArrayEquals(data, file.readBytes())
     }
 
     @Test fun directAssetResponsesWorkAndBadRedirectsNeverConnect() {
         val direct = GithubReleases { Http(it, 200, data) }
-        runBlocking { direct.download(expected, "fixture", file) {} }
+        runBlocking { direct.download(expected, file) {} }
         assertArrayEquals(data, file.readBytes())
         for (bad in listOf("http://release-assets.githubusercontent.com/not-https", "https://api.github.com/foo",
             "https://release-assets.githubusercontent.com.invalid/foo", "https://other@objects.githubusercontent.com/x",
             "https://objects.githubusercontent.com:444/x", "//example.invalid/relative")) {
             var connections = 0
             val feed = GithubReleases { connections++; Http(it, 302, location = bad) }
-            assertThrows(InvalidRelease::class.java) { runBlocking { feed.download(expected, "fixture", file) {} } }
+            assertThrows(InvalidRelease::class.java) { runBlocking { feed.download(expected, file) {} } }
             assertEquals(1, connections)
         }
     }
 
-    @Test fun privateOrUnavailableFeedDoesNotPretendTheAppIsCurrent() {
+    @Test fun unavailableFeedDoesNotPretendTheAppIsCurrent() {
         for (code in listOf(401, 403, 404)) {
-            assertThrows(AccessRequired::class.java) { GithubReleases { Http(it, code) }.latest("fixture") }
+            assertThrows(ReleaseUnavailable::class.java) { GithubReleases { Http(it, code) }.latest() }
         }
         for (code in listOf(429, 502)) {
-            assertThrows(IOException::class.java) { GithubReleases { Http(it, code) }.latest("fixture") }
+            assertThrows(IOException::class.java) { GithubReleases { Http(it, code) }.latest() }
         }
-        assertThrows(InvalidRelease::class.java) { GithubReleases { Http(it, 200, ByteArray(525000)) }.latest("") }
+        assertThrows(InvalidRelease::class.java) { GithubReleases { Http(it, 200, ByteArray(525000)) }.latest() }
     }
 
-    @Test fun updateAccessIsEncryptedAndRejectsInvalidOrChangedValues() {
-        val secret = "github_pat_" + "x".repeat(70)
-        for (bad in listOf("credential", "github_pat_", "ghp_" + "x".repeat(70), secret + "\n", secret + "/"))
-            assertFalse(isFineGrained(bad))
-        assertTrue(isFineGrained(secret))
-        val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
-        val first = sealAccess(secret, key)
-        val second = sealAccess(secret, key)
-        assertFalse(first.contentEquals(second))
-        assertFalse(first.decodeToString().contains(secret))
-        assertEquals(secret, openAccess(first, key))
-        first[20] = (first[20] + 1).toByte()
-        assertThrows(Exception::class.java) { openAccess(first, key) }
+    @Test fun throttlingOrAnUnexpectedMetadataRedirectNeverPromptsForCredentials() {
+        assertThrows(ReleaseRateLimited::class.java) { GithubReleases { Http(it, 429) }.latest() }
+        var attempts = 0
+        val redirected = GithubReleases {
+            attempts++
+            Http(it, 302, location = "https://github.com/login")
+        }
+        assertThrows(InvalidRelease::class.java) { redirected.latest() }
+        assertEquals(1, attempts)
     }
 }

@@ -6,7 +6,7 @@ This is an independent personal Android port of [incago/Dotcha](https://github.c
 
 The original project supplies the design, DotAvatar and DotSpecs images, six short user-interface cues, the original Signal.js and Visual.js bodies, test fixtures, translated catalogues, command rules and behavioural reference. The SwiftUI, AVFoundation, CallKit, WebKit, App Intents and platform glue have been reimplemented in Kotlin for Android. The two upstream JavaScript test suites load the scripts from the Android asset paths. The Android application includes its own WebView bridge. The reference scripts retain their original comments describing the iOS host.
 
-The upstream checkout contains specific dependency notices. No project-wide redistribution licence was identified at this revision. The Android source and signed builds are kept in a private repository for personal testing. No permission to redistribute the upstream assets is asserted.
+The upstream checkout contains specific dependency notices. No project-wide redistribution licence was identified at this revision. This public Android port preserves attribution to the upstream authors. No additional rights to the original code or assets are granted by this project.
 
 ## Libraries and supporting work
 

@@ -140,7 +140,7 @@ class AndroidDataTest {
                     assertNotEquals("Language", tr("Language"))
                     assertNotEquals("App updates", tr("App updates"))
                     assertNotEquals("Automatic updates", tr("Automatic updates"))
-                    assertNotEquals("Connect and check", tr("Connect and check"))
+                    assertNotEquals("Check now", tr("Check now"))
                     assertTrue(tr("Dotcha %@ is ready. Open App updates to install it.", "1.10.0").contains("1.10.0"))
                     assertNotEquals("Your Dot just got eyes.", tr("Your Dot just got eyes."))
                     assertNotEquals("Call Dot", localized.getString(R.string.call_shortcut))
