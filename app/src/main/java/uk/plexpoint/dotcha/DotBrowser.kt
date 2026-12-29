@@ -15,6 +15,7 @@ import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.webkit.JavaScriptReplyProxy
@@ -61,6 +62,10 @@ class DotBrowser(private val app: Context, private val lost: () -> Unit) : Signa
         private set
     var origin by mutableStateOf("")
         private set
+    var stage by mutableStateOf(LoginPolicy.Stage.Opening)
+        private set
+    var attempt by mutableIntStateOf(0)
+        private set
     var busy by mutableStateOf(false)
         private set
     var issue by mutableStateOf<String?>(null)
@@ -75,7 +80,7 @@ class DotBrowser(private val app: Context, private val lost: () -> Unit) : Signa
         }
     private val navigation = SignInNavigation()
     private var port by mutableStateOf<JavaScriptReplyProxy?>(null)
-    val canLoad get() = origin == "chatgpt.com" && !busy && port != null
+    val canLoad get() = stage == LoginPolicy.Stage.Chat && origin == "chatgpt.com" && !busy && port != null
     private val pending = mutableMapOf<String, CompletableDeferred<JSONObject>>()
     private val sources by lazy {
         fun read(name: String) = app.assets.open(name).bufferedReader().use { it.readText() }
@@ -88,6 +93,8 @@ class DotBrowser(private val app: Context, private val lost: () -> Unit) : Signa
         locked = false
         issue = null
         origin = ""
+        attempt++
+        stage = if (entry == LoginPolicy.Entry.SignIn) LoginPolicy.Stage.Handoff else LoginPolicy.Stage.Opening
         needsLogin = false
         resetPort()
         try {
@@ -131,6 +138,7 @@ class DotBrowser(private val app: Context, private val lost: () -> Unit) : Signa
                     view.stopLoading()
                     busy = false
                     origin = ""
+                    stage = LoginPolicy.Stage.Opening
                     if (locked) {
                         needsLogin = true
                         lost()
@@ -140,18 +148,28 @@ class DotBrowser(private val app: Context, private val lost: () -> Unit) : Signa
                 issue = null
                 busy = true
                 origin = host
+                stage = LoginPolicy.stage(url)
+            }
+
+            // A same-document return can replace /auth/... with / without
+            // another onPageStarted. A history entry must never trust a new host.
+            override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+                if (web !== view || view.url != url || origin != LoginPolicy.allowedHost(url)) return
+                stage = LoginPolicy.stage(url)
             }
 
             override fun onPageFinished(view: WebView, url: String) {
                 if (web !== view) return
                 origin = LoginPolicy.completedHost(view.url, url, view.progress) ?: return
+                stage = LoginPolicy.stage(view.url)
                 busy = false
                 CookieManager.getInstance().flush()
                 // Some versions deliver the first document-start message before WebView.url
                 // changes. The isolated script announces itself again once the DOM is ready.
-                if (origin == "chatgpt.com" && port == null) {
+                if (stage == LoginPolicy.Stage.Chat && port == null) {
+                    val current = attempt
                     view.postDelayed({
-                        if (web === view && !busy && origin == "chatgpt.com" &&
+                        if (web === view && attempt == current && !busy && stage == LoginPolicy.Stage.Chat &&
                             port == null && issue == null) issue = tr("Reopen ChatGPT.")
                     }, 5500L)
                 }
@@ -161,6 +179,7 @@ class DotBrowser(private val app: Context, private val lost: () -> Unit) : Signa
                 if (web !== view || !request.isForMainFrame) return
                 busy = false
                 origin = ""
+                stage = LoginPolicy.Stage.Opening
                 issue = tr("Check your internet connection and retry.")
                 resetPort()
             }
@@ -171,6 +190,7 @@ class DotBrowser(private val app: Context, private val lost: () -> Unit) : Signa
                     resetPort()
                     web = null
                     origin = ""
+                    stage = LoginPolicy.Stage.Opening
                     busy = false
                     issue = tr("Reopen ChatGPT.")
                     needsLogin = true
@@ -224,6 +244,7 @@ class DotBrowser(private val app: Context, private val lost: () -> Unit) : Signa
         navigation.cancel()
         web = null
         origin = ""
+        stage = LoginPolicy.Stage.Opening
         busy = false
         old?.stopLoading()
         (old?.parent as? ViewGroup)?.removeView(old)
@@ -259,7 +280,7 @@ class DotBrowser(private val app: Context, private val lost: () -> Unit) : Signa
         operation: String? = null, payload: JSONObject = JSONObject()
     ): JSONObject {
         val channel = port
-        if (channel == null || !canLoad || LoginPolicy.allowedHost(web?.url) != "chatgpt.com" ||
+        if (channel == null || !canLoad || LoginPolicy.stage(web?.url) != LoginPolicy.Stage.Chat ||
             (action != "list" && !locked)) throw webFailure("login", 0)
         val id = UUID.randomUUID().toString()
         val data = JSONObject().put("id", id).put("type", if (operation == null) "signal" else "visual")

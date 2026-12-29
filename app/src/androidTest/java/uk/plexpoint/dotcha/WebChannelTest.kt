@@ -16,6 +16,34 @@ import org.junit.runner.RunWith
 /** Local documents in the debug package. Networking stays blocked throughout. */
 @RunWith(AndroidJUnit4::class)
 class WebChannelTest {
+    @Test fun onlyTheChatDocumentCanLoadDotsAfterAnAccountRoundTrip() = runBlocking {
+        withTimeout(24000L) {
+            withContext(Dispatchers.Main) {
+                val browser = DotBrowser(ApplicationProvider.getApplicationContext<DotchaApp>()) { fail("Page lost") }
+                try {
+                    val view = browser.obtainView()
+                    view.settings.blockNetworkLoads = true
+                    suspend fun visit(url: String, title: String, expected: LoginPolicy.Stage) {
+                        val html = "<!doctype html><title>$title</title><p>Local navigation test</p>"
+                        view.loadDataWithBaseURL(url, html, "text/html", "UTF-8", null)
+                        while (view.title != title || browser.busy || browser.stage != expected) delay(40)
+                        if (expected != LoginPolicy.Stage.Chat) {
+                            assertFalse(browser.canLoad)
+                            val failure = runCatching { browser.list() }.exceptionOrNull()
+                            assertTrue(failure is Failure && failure.kind == "login")
+                        }
+                    }
+                    visit(LoginPolicy.Entry.SignIn.url, "Entry", LoginPolicy.Stage.Handoff)
+                    visit("https://auth.openai.com/log-in", "Account", LoginPolicy.Stage.Account)
+                    visit("https://chatgpt.com/api/auth/callback/openai", "Return", LoginPolicy.Stage.Handoff)
+                    visit(LoginPolicy.Entry.Home.url, "Workspace", LoginPolicy.Stage.Chat)
+                    while (!browser.canLoad) delay(40)
+                    visit("https://chatgpt.com/auth/login", "Old dialog", LoginPolicy.Stage.Handoff)
+                } finally { browser.close() }
+            }
+        }
+    }
+
     @Test fun aClippedPanelCanReflowAndReceiveATapWithoutReloading() = runBlocking {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             withTimeout(15000L) {

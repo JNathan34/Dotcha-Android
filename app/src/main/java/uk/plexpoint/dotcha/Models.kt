@@ -34,12 +34,28 @@ fun validSdp(sdp: String): Boolean {
 }
 
 object LoginPolicy {
-    // Only explicit sign-in starts on the dedicated page. A stored account should
-    // resume on the ordinary site without encountering a fresh login prompt.
+    // OpenAI's own “Log in” link starts a fresh browser flow and returns to /.
+    // Keep the callback fixed. Never construct an authorization URL or copy a
+    // provider URL from a previous attempt, since either can contain state.
     enum class Entry(val url: String, val interactive: Boolean) {
-        SignIn("https://chatgpt.com/auth/login", true),
+        SignIn("https://chatgpt.com/auth/login_with?callback_path=%2F", true),
         Home("https://chatgpt.com/", true),
         Restore("https://chatgpt.com/", false)
+    }
+
+    enum class Stage { Opening, Handoff, Account, Chat }
+
+    // A successful document load on chatgpt.com can just be a redirect page.
+    // Only keep the stage in memory, never an OAuth query or fragment.
+    fun stage(url: String?): Stage {
+        val host = allowedHost(url) ?: return Stage.Opening
+        if (host != "chatgpt.com") return Stage.Account
+        val path = URI(url).normalize().path.trim('/').lowercase(Locale.ROOT)
+        return when {
+            path == "auth" || path.startsWith("auth/") || path == "api/auth" ||
+                path.startsWith("api/auth/") || path.startsWith("cdn-cgi/") -> Stage.Handoff
+            else -> Stage.Chat
+        }
     }
 
     // pushState/replaceState can change the path before onPageFinished arrives.

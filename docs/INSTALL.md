@@ -2,7 +2,7 @@
 
 **You can set up either connection first.** The glasses camera works without ChatGPT. You can sign in and call without registering the glasses. For calls, you need internet access and a personal ChatGPT Dot with calling enabled. No OpenAI API key is needed.
 
-If you have 1.0.2, open **Settings → App updates → Check now** for the new sign-in screen. [Sign-in help](#sign-in-to-chatgpt) · [Glasses setup](#let-meta-ai-connect-dotcha)
+On 1.0.2 or 1.0.3, open **Settings → App updates → Check now** to get the full-page sign-in. Install over the current app to keep your glasses connection. [Sign-in help](#sign-in-to-chatgpt) · [Glasses setup](#let-meta-ai-connect-dotcha)
 
 ## Install the app
 
@@ -50,10 +50,13 @@ In the Developer Centre, check **Team → Verification**. For personal developme
 
 ## Sign in to ChatGPT
 
-1. Tap **Sign in to ChatGPT**. Check the site address before entering your details. Dotcha opens [ChatGPT’s sign-in page](https://chatgpt.com/auth/login) directly. Use a sign-in method enabled on the account that owns your Dot.
-2. **If the page dims and the form is missing**, hide the keyboard and tap **Fit page** at the top. On smaller screens, look under **…**. This reframes the current page without reloading it. Tap **Actual size** to switch back.
-3. To restart the sign-in flow, choose **… → Sign-in page**. If you are already signed in, choose **… → ChatGPT home**. These options navigate away from the current form. **Done** hides the keyboard.
-4. After you return to `chatgpt.com`, tap **Load my Dot**. Pick your Dot if several appear. If the list is empty, check the account, personal workspace and Dot availability.
+1. Stop the camera preview if it’s open. Tap **Sign in to ChatGPT**. Dotcha opens [ChatGPT’s account link](https://chatgpt.com/auth/login_with?callback_path=%2F). The top bar should switch from `chatgpt.com` to `auth.openai.com` for account selection or the sign-in form.
+2. Check the site address, choose your account or **Use another account**, and sign in using a method enabled for that account. Complete any browser check in place. **Done** hides the keyboard. **Fit page** resizes the page without reloading it.
+3. When you return to ChatGPT, tap **Load my Dot**. Choose your Dot if several appear. If the list is empty, check your personal workspace and Dot availability.
+
+**If ChatGPT home dims or shows only Cookie preferences**, use Dotcha’s **OpenAI sign-in** button below the website, or choose **… → OpenAI sign-in** from the toolbar. Both start the full-page flow. If the initial redirect stalls, **Retry sign-in** appears after 12 seconds. Retrying restarts navigation, so leave a working verification screen open. **… → ChatGPT home** takes you back to an existing ChatGPT session.
+
+You can leave the glasses registered while troubleshooting ChatGPT. An active camera connection and a successful ChatGPT sign-in are separate checks.
 
 Dotcha uses its own browser session. Signing in to Chrome or the ChatGPT app separately does not sign you in here. If a provider refuses embedded sign-in, use another method already enabled on your account. [OpenAI’s login help](https://help.openai.com/en/articles/7426629-why-cant-i-log-in-to-chatgpt) covers verification loops and account-specific errors. Update Android System WebView through Google Play if Dotcha offers **Update WebView**. Keep passwords and verification codes private.
 

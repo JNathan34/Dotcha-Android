@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -32,6 +33,12 @@ internal fun SignInScreen(m: Dotcha, web: WebView?) {
         keyboard?.hide()
         focus.clearFocus()
         web?.clearFocus()
+    }
+    fun navigate(entry: LoginPolicy.Entry) {
+        menu = false
+        dismissKeyboard()
+        fit = false
+        browser.open(entry)
     }
     BoxWithConstraints(Modifier.fillMaxSize().testTag("signInScreen")) {
         val short = maxHeight < 480.dp
@@ -56,12 +63,7 @@ internal fun SignInScreen(m: Dotcha, web: WebView?) {
                     IconTap(Symbol.More, tr("Sign-in options"), Modifier.testTag("signInOptions"),
                         enabled = !m.loading) { menu = true }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        fun navigate(entry: LoginPolicy.Entry) {
-                            menu = false
-                            dismissKeyboard()
-                            browser.open(entry)
-                        }
-                        DropdownMenuItem(text = { Label(tr("Sign-in page")) }, modifier = Modifier.testTag("signInDirect"),
+                        DropdownMenuItem(text = { Label(tr("OpenAI sign-in")) }, modifier = Modifier.testTag("signInDirect"),
                             onClick = { navigate(LoginPolicy.Entry.SignIn) })
                         DropdownMenuItem(text = { Label(tr("ChatGPT home")) }, modifier = Modifier.testTag("signInHome"),
                             onClick = { navigate(LoginPolicy.Entry.Home) })
@@ -84,20 +86,57 @@ internal fun SignInScreen(m: Dotcha, web: WebView?) {
                 }
                 if (browser.busy) LinearProgressIndicator(Modifier.align(Alignment.TopCenter).fillMaxWidth())
             }
-            if (!typing) Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = if (short) 4.dp else 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                if (!short || browser.issue != null) {
-                    Note(browser.issue ?: when {
-                        m.loading -> tr("Checking your Dot…")
-                        m.simulated || fit -> tr("Finish signing in, then load your Dot.")
-                        showFit -> tr("Page dimmed? Tap Fit page to see the whole form.")
-                        else -> tr("Finish signing in and return to ChatGPT.")
-                    }, Modifier.fillMaxWidth().heightIn(max = if (short) 42.dp else 80.dp)
-                        .verticalScroll(rememberScrollState()), center = true,
-                        tint = if (browser.issue != null) colors.caution else colors.detail)
+            if (!typing && (web != null || m.simulated)) SignInActions(
+                browser.stage, browser.attempt, browser.canLoad, browser.issue, m.loading, short, m.simulated,
+                signIn = { navigate(LoginPolicy.Entry.SignIn) }, load = m::loadDots
+            )
+        }
+    }
+}
+
+/** Keep recovery controls outside the website, even if its own modal is blank.
+ * A delayed redirect must never replace a verification page or a partially filled form. */
+@Composable
+internal fun SignInActions(
+    stage: LoginPolicy.Stage, attempt: Int, ready: Boolean, issue: String?,
+    loading: Boolean, short: Boolean, simulated: Boolean, signIn: () -> Unit, load: () -> Unit
+) {
+    val waiting = !simulated && stage == LoginPolicy.Stage.Handoff
+    var slow by remember(stage, attempt) { mutableStateOf(false) }
+    LaunchedEffect(stage, attempt) {
+        if (waiting) {
+            delay(12000)
+            slow = true
+        }
+    }
+    val retry = !simulated && (slow || (issue != null && stage != LoginPolicy.Stage.Chat))
+    val message = issue ?: when {
+        loading -> tr("Checking your Dot…")
+        simulated -> tr("Finish signing in, then load your Dot.")
+        slow -> tr("Complete any browser check above. If the page is blank, retry sign-in.")
+        waiting -> tr("Opening OpenAI sign-in…")
+        stage == LoginPolicy.Stage.Account -> tr("Finish signing in and return to ChatGPT.")
+        else -> null
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = if (short) 4.dp else 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        if (message != null && (!short || retry || issue != null)) {
+            Note(message, Modifier.fillMaxWidth().heightIn(max = if (short) 42.dp else 80.dp)
+                .verticalScroll(rememberScrollState()), center = true,
+                tint = if (issue != null) colors.caution else colors.detail)
+        }
+        if (retry) {
+            Action(tr("Retry sign-in"), Modifier.widthIn(max = 560.dp).fillMaxWidth().testTag("retrySignIn"),
+                Symbol.Retry, enabled = !loading, compact = true, action = signIn)
+        } else if (simulated || stage == LoginPolicy.Stage.Chat || stage == LoginPolicy.Stage.Opening) {
+            Row(Modifier.widthIn(max = 560.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                if (!simulated && stage == LoginPolicy.Stage.Chat) {
+                    Action(tr("OpenAI sign-in"), Modifier.weight(1f).testTag("openAccountForm"),
+                        primary = false, enabled = !loading, compact = true, action = signIn)
                 }
-                Action(tr("Load my Dot"), Modifier.widthIn(max = 560.dp).fillMaxWidth().testTag("loadDot"), Symbol.Person,
-                    enabled = browser.canLoad || m.simulated, compact = short, busy = m.loading) { m.loadDots() }
+                Action(tr("Load my Dot"), Modifier.weight(1f).testTag("loadDot"),
+                    enabled = ready || simulated, compact = short || !simulated, busy = loading, action = load)
             }
         }
     }

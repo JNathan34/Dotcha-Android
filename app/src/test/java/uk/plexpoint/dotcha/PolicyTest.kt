@@ -28,7 +28,7 @@ class PolicyTest {
     @Test fun chatGptMayFinishOnANewPathButNeverOnAnotherHost() {
         val login = LoginPolicy.Entry.SignIn.url
         val home = LoginPolicy.Entry.Home.url
-        assertEquals("https://chatgpt.com/auth/login", login)
+        assertEquals("https://chatgpt.com/auth/login_with?callback_path=%2F", login)
         assertEquals("https://chatgpt.com/", LoginPolicy.Entry.Restore.url)
         assertEquals("chatgpt.com", LoginPolicy.completedHost(home, login, 100))
         assertEquals("chatgpt.com", LoginPolicy.completedHost(login, login, 95))
@@ -37,6 +37,28 @@ class PolicyTest {
         assertNull(LoginPolicy.completedHost("https://chatgpt.com.evil.test/", login, 100))
         assertNull(LoginPolicy.completedHost(null, login, 100))
         assertNull(LoginPolicy.completedHost(home, "http://chatgpt.com/", 100))
+    }
+
+    @Test fun aRedirectOrProviderCannotBeMistakenForTheChatWorkspace() {
+        val stages = listOf(
+            LoginPolicy.Entry.SignIn.url to LoginPolicy.Stage.Handoff,
+            "https://auth.openai.com/log-in" to LoginPolicy.Stage.Account,
+            "https://accounts.google.com/" to LoginPolicy.Stage.Account,
+            "https://auth.openai.com/continue" to LoginPolicy.Stage.Account,
+            "https://chatgpt.com/api/auth/callback/openai?state=fixture" to LoginPolicy.Stage.Handoff,
+            "https://chatgpt.com/auth/login" to LoginPolicy.Stage.Handoff,
+            "https://chatgpt.com/auth%2Flogin_with" to LoginPolicy.Stage.Handoff,
+            "https://chatgpt.com/cdn-cgi/example" to LoginPolicy.Stage.Handoff,
+            LoginPolicy.Entry.Home.url to LoginPolicy.Stage.Chat,
+            "https://chatgpt.com/dots/sample?next=/auth/login" to LoginPolicy.Stage.Chat,
+            "https://chatgpt.com:443/" to LoginPolicy.Stage.Chat,
+            "https://chatgpt.com.example.org/" to LoginPolicy.Stage.Opening,
+            "https://account@chatgpt.com/" to LoginPolicy.Stage.Opening,
+            "http://chatgpt.com/" to LoginPolicy.Stage.Opening,
+            "about:blank" to LoginPolicy.Stage.Opening,
+            null to LoginPolicy.Stage.Opening
+        )
+        for ((url, expected) in stages) assertEquals(url, expected, LoginPolicy.stage(url))
     }
 
     @Test fun sessionKeysCannotEscapePathsOrChangeAccount() {

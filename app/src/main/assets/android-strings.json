@@ -17,11 +17,11 @@
     "ja": "ログインオプション",
     "zh-Hans": "登录选项"
   },
-  "Sign-in page": {
-    "es": "Página de inicio de sesión",
-    "ko": "로그인 페이지",
-    "ja": "ログインページ",
-    "zh-Hans": "登录页面"
+  "OpenAI sign-in": {
+    "es": "Acceder a OpenAI",
+    "ko": "OpenAI 로그인",
+    "ja": "OpenAI にログイン",
+    "zh-Hans": "登录 OpenAI"
   },
   "ChatGPT home": {
     "es": "Inicio de ChatGPT",
@@ -41,11 +41,23 @@
     "ja": "元のサイズ",
     "zh-Hans": "实际大小"
   },
-  "Page dimmed? Tap Fit page to see the whole form.": {
-    "es": "¿Se oscureció la página? Pulsa Ajustar para ver el formulario completo.",
-    "ko": "화면이 어두워졌나요? 화면 맞춤을 눌러 전체 양식을 확인하세요.",
-    "ja": "画面が暗くなったら「画面に合わせる」をタップしてフォーム全体を表示します。",
-    "zh-Hans": "页面变暗了？轻点“适应屏幕”以查看完整表单。"
+  "Opening OpenAI sign-in…": {
+    "es": "Abriendo el inicio de sesión de OpenAI…",
+    "ko": "OpenAI 로그인 페이지를 여는 중…",
+    "ja": "OpenAI のログイン画面を開いています…",
+    "zh-Hans": "正在打开 OpenAI 登录页面…"
+  },
+  "Retry sign-in": {
+    "es": "Volver a iniciar sesión",
+    "ko": "로그인 다시 시도",
+    "ja": "ログインを再試行",
+    "zh-Hans": "重新登录"
+  },
+  "Complete any browser check above. If the page is blank, retry sign-in.": {
+    "es": "Completa la verificación del navegador si aparece arriba. Si la página está en blanco, vuelve a iniciar sesión.",
+    "ko": "위에 브라우저 확인 화면이 나타나면 완료하세요. 페이지가 비어 있으면 로그인을 다시 시도하세요.",
+    "ja": "上にブラウザの確認画面が表示されたら、確認を完了してください。画面が真っ白な場合はログインを再試行してください。",
+    "zh-Hans": "如上方出现浏览器验证，请完成验证。如果页面空白，请重新登录。"
   },
   "Check Meta AI setup": {
     "es": "Comprueba la configuración de Meta AI",

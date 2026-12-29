@@ -15,7 +15,7 @@
 **Galaxy S24 Ultra · Android 13+ · ARM64**<br>
 This native Kotlin and Jetpack Compose port of [incago/Dotcha, iOS build 51](https://github.com/incago/Dotcha/tree/93fa7a84f8a3d1317cac06365f08a346384fbed5) runs alongside Meta AI. Pair your glasses there, then try the standalone camera in Dotcha before signing into ChatGPT.
 
-> **Trouble signing in or connecting glasses?** [Version 1.0.3](https://github.com/JNathan34/Dotcha-Android/releases/tag/v1.0.3) opens the ChatGPT sign-in page directly. Tap **Fit page** if a dialog is cut off. For the glasses, follow [Meta AI setup](docs/INSTALL.md#let-meta-ai-connect-dotcha). The two connections work independently.
+> **Only seeing Cookie preferences or a dimmed page?** [Version 1.0.4](https://github.com/JNathan34/Dotcha-Android/releases/tag/v1.0.4) opens OpenAI’s full account page. Update in **Settings → App updates → Check now**. From ChatGPT home, use **OpenAI sign-in** at the bottom of Dotcha. [Sign-in help](docs/INSTALL.md#sign-in-to-chatgpt) · [Meta AI setup](docs/INSTALL.md#let-meta-ai-connect-dotcha)
 
 ## Screenshots
 
@@ -62,7 +62,7 @@ The original uses unofficial ChatGPT interfaces, as does this port. Calls requir
 | Shortcuts | Long-press the app icon for **Call Dot** and **Auto-connect glasses**. These are launcher shortcuts. No system automation is installed. |
 | Photo transport | The Meta SDK chooses the link. Connection details report an unknown transfer route when the SDK cannot identify the route. |
 | Speech | English uses the bundled small Vosk model on a copy of the WebRTC microphone frames. Other languages request Android on-device recognition from the same audio via a pipe. Device and language support varies. |
-| Sign-in | A full-width Android System WebView opens the [sign-in page](https://chatgpt.com/auth/login) after layout. **Fit page** expands the page area without reloading. The isolated native channel accepts the exact ChatGPT HTTPS origin in the main frame. If isolated execution is unavailable, update the provider in Google Play. |
+| Sign-in | Dotcha opens [ChatGPT’s account link](https://chatgpt.com/auth/login_with?callback_path=%2F) in Android System WebView. OpenAI handles the form. The app waits for the ChatGPT page and its isolated message channel before enabling Dot lookup. **Fit page** changes the layout without reloading. |
 
 ## Build
 
@@ -70,7 +70,7 @@ This is an independent Android Studio project. The iOS checkout is optional and 
 
 - Use a recent Android Studio with its bundled JDK, the Android 37 SDK and Android SDK Build Tools 36.0.0. This project was built with JBR 25, Gradle 9.8.2, Android Gradle Plugin 9.4.1 and Kotlin Compose compiler 2.4.20.
 - Set `ANDROID_HOME` and `JAVA_HOME` or open the project in Android Studio. The first build downloads Maven and Gradle dependencies. The project uses Google Maven and Maven Central.
-- Minimum Android 13 (API 33). Target API 36. Version 1.0.3, code 54. The release APK is ARM64. The debug app uses a separate package with the `.debug` suffix and cannot install release updates.
+- Minimum Android 13 (API 33). Target API 36. Version 1.0.4, code 55. The release APK is ARM64. The debug app uses a separate package with the `.debug` suffix and cannot install release updates.
 
 On Windows PowerShell, from this folder, run the following commands.
 

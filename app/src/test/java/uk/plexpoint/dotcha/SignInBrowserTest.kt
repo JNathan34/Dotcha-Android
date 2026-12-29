@@ -73,7 +73,7 @@ class SignInBrowserTest {
         shadowOf(Looper.getMainLooper()).idle()
         size(1080, 1700)
         shadowOf(Looper.getMainLooper()).idle()
-        assertEquals(geometry(), listOf("https://chatgpt.com/auth/login"), requests)
+        assertEquals(geometry(), listOf("https://chatgpt.com/auth/login_with?callback_path=%2F"), requests)
         host.fitPage = true
         size(1080, 700)
         shadowOf(Looper.getMainLooper()).idle()
@@ -81,6 +81,9 @@ class SignInBrowserTest {
         navigation.open(page, LoginPolicy.Entry.Home)
         assertEquals("https://chatgpt.com/", requests.last())
         assertEquals(2, requests.size)
+        navigation.open(page, LoginPolicy.Entry.SignIn)
+        assertEquals("The native sign-in action must escape the site modal", requests.first(), requests.last())
+        assertEquals(3, requests.size)
     }
 
     @Test fun cancelAndRestoreSupersedeUnattachedLogin() {
