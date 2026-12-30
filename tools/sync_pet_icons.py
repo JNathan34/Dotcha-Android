@@ -20,9 +20,10 @@ for image in files:
         raise ValueError(name)
     shutil.copyfile(image, main / "res/drawable-nodpi" / (name + '_art.png'))
     icon = main / 'res/mipmap-anydpi' / (name + '.xml')
+    inset = "pet_wide_inset" if name.startswith("pet_moth_") else "pet_inset"
     icon.write_text(f'''<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/icon_background" />
-    <foreground><inset android:drawable="@drawable/{name}_art" android:inset="13.5%" /></foreground>
+    <foreground><inset android:drawable="@drawable/{name}_art" android:inset="@fraction/{inset}" /></foreground>
 </adaptive-icon>
 ''', encoding='utf8', newline='\n')
     aliases.append(f'''        <activity-alias android:name=".icons.{name}" android:targetActivity=".DotchaActivity"

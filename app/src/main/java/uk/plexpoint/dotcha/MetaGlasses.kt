@@ -54,6 +54,8 @@ class MetaGlasses(
     var registration by mutableStateOf(RegistrationState.UNAVAILABLE)
         private set
     val registered get() = registration == RegistrationState.REGISTERED
+    // UNAVAILABLE is also emitted during temporary loss of the Meta AI link.
+    val canKeepStandby get() = hasBluetooth && (registered || registration == RegistrationState.UNAVAILABLE)
     // The SDK reports the type of a successful registration, not the position
     // of the toggle inside Meta AI before the app has been approved.
     val developerMode: Boolean? get() = if (registered) Wearables.isDevMode else null
@@ -105,12 +107,23 @@ class MetaGlasses(
             }
         }
         scope.launch {
-            combine(selector.activeDeviceFlow(), Wearables.devices) { active, devices ->
-                active ?: devices.singleOrNull()
+            combine(selector.activeDeviceFlow(), Wearables.devices, Wearables.registrationState) { active, devices, state ->
+                if (state == RegistrationState.REGISTERED) active ?: devices.singleOrNull() else null
             }.distinctUntilChanged().collectLatest { id ->
                 device = id
                 setDevice(id, null)
-                if (id != null) Wearables.devicesMetadata[id]?.collect { setDevice(id, it) }
+                if (id != null) {
+                    // The device list can arrive before its metadata on reconnect.
+                    // collectLatest cancels this wait if the selection changes.
+                    var metadata = Wearables.devicesMetadata[id]
+                    var retry = 150L
+                    while (metadata == null) {
+                        delay(retry)
+                        retry = (retry * 2).coerceAtMost(5000L)
+                        metadata = Wearables.devicesMetadata[id]
+                    }
+                    metadata.collect { setDevice(id, it) }
+                }
             }
         }
     }

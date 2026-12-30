@@ -10,7 +10,7 @@ version = re.search(r'versionName\s*=\s*"([\d.]+)"', (root / "app/build.gradle.k
 dest = out / f"Dotcha-Android-{version}-source.zip"
 files = [
     ".gitattributes", ".gitignore", "README.md", "THIRD_PARTY.md", "gradle.properties",
-    "settings.gradle.kts", "app/build.gradle.kts", "build.gradle.kts", "gradlew", "gradlew.bat",
+    "settings.gradle.kts", "app/build.gradle.kts", "build.gradle.kts", "gradlew", "gradlew.bat", "docs/call-sounds.wav",
     "gradle/wrapper/gradle-wrapper.jar", "gradle/wrapper/gradle-wrapper.properties"
 ]
 extensions = {

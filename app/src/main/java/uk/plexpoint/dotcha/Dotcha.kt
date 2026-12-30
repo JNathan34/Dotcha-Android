@@ -161,7 +161,7 @@ class Dotcha(val app: DotchaApp) {
         if (!started) {
             started = true
             app.shortcuts()
-            if (storage.selection != null && dot == null && !simulated) restore()
+            if (storage.selection != null && dot == null && !simulated && !restoring) restore()
         }
     }
 
@@ -219,6 +219,31 @@ class Dotcha(val app: DotchaApp) {
         serviceRequested = true
         try { app.startForegroundService(Intent(app, CallService::class.java)) }
         catch (_: Exception) { serviceError() }
+    }
+
+    internal val continuousStandby get() = !simulated && options.remote && options.autoConnect &&
+        options.continuous && options.minutes == 0 && audio.permitted && glasses.canKeepStandby &&
+        !browser.needsLogin && storage.selection != null
+
+    /** Only a null intent delivered by Android to the existing sticky service
+     * can take this path. Never issue a background startForegroundService call. */
+    internal fun resumeStandbyService(promote: () -> Unit): Boolean {
+        if (started || visible || serviceRequested || service == null || call.busy || restoring ||
+            !continuousStandby || storage.knownPair == null) return false
+        serviceRequested = true
+        try {
+            // Promote before touching WebView or the wearable SDK. Revalidate
+            // the account and the same pair. Never restore a call or a gesture.
+            promote()
+            restore()
+            if (serviceRequested) {
+                glasses.start()
+                startTicker()
+            }
+        } catch (_: Exception) {
+            serviceError()
+        }
+        return serviceRequested
     }
 
     fun stopService() {
@@ -349,6 +374,9 @@ class Dotcha(val app: DotchaApp) {
         val epoch = ++accountEpoch
         accountJob = scope.launch {
             restoring = true
+            // Reserve standby while we are still visible. The signed-in page
+            // may take longer to restore than the user keeps the Activity open.
+            remote.reconcile()
             storage.signInOpened = true
             browser.open(LoginPolicy.Entry.Restore)
             try {
@@ -362,6 +390,7 @@ class Dotcha(val app: DotchaApp) {
             catch (e: Exception) {
                 browser.needsLogin = true
                 notice = browser.issue ?: tr((e as? Failure)?.reason ?: "Couldn’t load your Dot.")
+                if (!visible && options.remote && storage.knownPair != null) reminders.show()
             } finally {
                 if (epoch == accountEpoch) {
                     restoring = false

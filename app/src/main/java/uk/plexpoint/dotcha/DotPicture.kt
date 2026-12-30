@@ -184,7 +184,7 @@ internal class PictureDraft(initial: DotPicture) {
     val removals = mutableStateOf(emptySet<String>())
 }
 
-internal class DotPictures(private val app: Context, private val scope: CoroutineScope) {
+internal class DotPictures(private val app: DotchaApp, private val scope: CoroutineScope) {
     private val store = PictureFile(app)
     val library = PetLibrary(app)
     var pets by mutableStateOf<List<PetEntry>>(emptyList())
@@ -214,6 +214,7 @@ internal class DotPictures(private val app: Context, private val scope: Coroutin
                 pets = entries
                 sheet = atlas
                 current = if (value.petId != null && atlas == null) DotPicture() else value
+                if (current == value) PetLauncher(app).refreshPinnedLayout(value, atlas)
             }
             resetEditor()
             busy = false

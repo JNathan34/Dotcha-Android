@@ -264,7 +264,8 @@ fun RemoteSwitch(m: Dotcha, home: Boolean) {
     val hint = when {
         !enabled -> ""
         ready -> tr("Double-tap your glasses or tap Next Track in Android media controls to call.")
-        m.remote.state == RemoteState.Busy -> tr("Pause other media and return to the app to retry standby.")
+        m.remote.state == RemoteState.Busy -> tr("Standby resumes when other audio stops.")
+        m.remote.state == RemoteState.Paused -> ""
         m.remote.state == RemoteState.Audio -> tr("Connect your glasses and select them as the audio output in Android media controls.")
         m.remote.state == RemoteState.Microphone -> tr("Open microphone settings")
         else -> tr("Standby resumes when you put the same glasses back on and their audio reconnects.")

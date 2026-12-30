@@ -3,6 +3,7 @@ package uk.plexpoint.dotcha
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationManager
+import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
@@ -74,6 +75,149 @@ class ActiveAppsTest {
         }
     }
 
+    @Test fun androidRestartRequiresAnExistingUnlimitedRemoteAndNeverDials() {
+        val app = ApplicationProvider.getApplicationContext<DotchaApp>()
+        val m = app.model
+        shadowOf(app).grantPermissions(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.RECORD_AUDIO,
+            Manifest.permission.POST_NOTIFICATIONS)
+        m.storage.selection = Dot("space", "one", "thread", "Test")
+        val token = m.call.callToken
+        val controller = Robolectric.buildService(CallService::class.java).create()
+        val service = controller.get()
+        try {
+            assertFalse(m.resumeStandbyService { fail("No known pair") })
+            m.storage.knownPair = Binding("pair", "audio").key
+            for (blocked in listOf(Options(remote = false), Options(continuous = false), Options(minutes = 10),
+                Options(autoConnect = false))) {
+                m.edit(blocked)
+                assertFalse(m.resumeStandbyService { fail("Not automatic unlimited standby") })
+            }
+            m.edit(Options())
+            shadowOf(app).denyPermissions(Manifest.permission.RECORD_AUDIO)
+            assertFalse(m.resumeStandbyService { fail("No microphone permission") })
+            shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
+            state(m.glasses, "registration", RegistrationState.AVAILABLE)
+            assertFalse(m.resumeStandbyService { fail("Unregistered") })
+            state(m.glasses, "registration", RegistrationState.UNAVAILABLE)
+            // Keep both external connections offline. Android must be able to
+            // recreate the foreground slot before account restoration, and
+            // inability to verify a session must release that slot again.
+            state(m.glasses, "initialized", true)
+            service.onStartCommand(null, 0, 1)
+            assertEquals(ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE, service.foregroundServiceType)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(34))
+            assertFalse(m.visible || m.remote.armed || m.call.busy || m.vision.listening || m.serviceRequested)
+            assertTrue(m.options.remote)
+            assertEquals(token, m.call.callToken)
+            assertTrue(m.metrics.calls.isEmpty())
+            assertEquals(CameraPhase.Idle, m.camera.phase)
+        } finally {
+            m.stopService()
+            controller.destroy()
+        }
+    }
+
+    @Test fun firstWearAndRepeatedHeadsetPausesRearmWhileTheActivityIsGone() {
+        val app = ApplicationProvider.getApplicationContext<DotchaApp>()
+        val m = app.model
+        shadowOf(app).grantPermissions(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.RECORD_AUDIO,
+            Manifest.permission.POST_NOTIFICATIONS)
+        val device = AudioDeviceInfoBuilder.newBuilder().setType(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP).build()
+        val manager = shadowOf(app.getSystemService(AudioManager::class.java))
+        val media = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
+        fun wait(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+        val dot = Dot("space", "one", "thread", "Test")
+        m.storage.selection = dot
+        state(m, "visible", true)
+        state(m, "restoring", true)
+        state(m.glasses, "registration", RegistrationState.REGISTERED)
+        m.remote.reconcile()
+        assertTrue(m.serviceRequested)
+        val controller = Robolectric.buildService(CallService::class.java).create()
+        val service = controller.get()
+        try {
+            assertEquals(Service.START_STICKY, service.onStartCommand(Intent(app, CallService::class.java), 0, 1))
+            m.background()
+            service.onTaskRemoved(null)
+            assertFalse(m.remote.armed)
+            state(m, "dot", dot)
+            state(m, "restoring", false)
+            m.remote.reconcile()
+            assertTrue(m.serviceActive)
+            assertNull(m.storage.knownPair)
+            manager.setAudioDevicesForAttributes(media, ImmutableList.of(device))
+            val glasses = GlassesInfo("pair", requireNotNull(m.audio.mediaRoute()).name, true, true)
+            state(m.glasses, "info", glasses)
+            manager.addOutputDevice(device, true)
+            wait(450)
+            assertTrue(m.remote.state.toString(), m.remote.armed)
+            val pair = requireNotNull(m.remote.target)
+            val originalToken = m.call.callToken
+            for (key in listOf(RemoteKey.Pause, RemoteKey.Toggle, RemoteKey.Stop, RemoteKey.Play)) {
+                m.remote.handle(key)
+                assertTrue(m.options.remote && m.serviceActive)
+                state(m.glasses, "info", glasses.copy(worn = false))
+                m.remote.reconcile()
+                assertEquals(RemoteState.Paused, m.remote.state)
+                state(m.glasses, "registration", RegistrationState.UNAVAILABLE)
+                m.remote.reconcile()
+                assertTrue(m.serviceActive && !m.remote.armed)
+                assertTrue(service.foregroundServiceType and ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE != 0)
+                state(m.glasses, "registration", RegistrationState.REGISTERED)
+                state(m.glasses, "info", glasses)
+                m.remote.reconcile()
+                wait(450)
+                assertTrue(m.remote.armed)
+                assertEquals(pair, m.remote.target)
+                assertEquals(pair.key, m.storage.knownPair)
+            }
+            // A media command can race the audio route callback.
+            manager.setAudioDevicesForAttributes(media, ImmutableList.of())
+            m.remote.handle(RemoteKey.Next)
+            assertFalse(m.remote.armed)
+            manager.removeOutputDevice(device, true)
+            manager.setAudioDevicesForAttributes(media, ImmutableList.of(device))
+            manager.addOutputDevice(device, true)
+            wait(450)
+            assertTrue(m.remote.armed)
+            manager.setIsMusicActive(true)
+            m.remote.handle(RemoteKey.Next)
+            assertEquals(RemoteState.Busy, m.remote.state)
+            manager.setIsMusicActive(false)
+            m.remote.reconcile()
+            wait(450)
+            assertTrue(m.remote.armed)
+            assertTrue(m.serviceActive && Storage(app).readOptions().remote)
+            assertFalse(m.visible || m.call.busy || m.vision.listening)
+            assertEquals(CameraPhase.Idle, m.camera.phase)
+            assertEquals(originalToken, m.call.callToken)
+            m.edit(m.options.copy(autoConnect = false))
+            state(m.glasses, "info", glasses.copy(worn = false))
+            m.remote.reconcile()
+            state(m.glasses, "info", glasses)
+            m.remote.reconcile()
+            wait(500)
+            assertFalse(m.remote.armed)
+            assertTrue(m.options.remote)
+            m.edit(m.options.copy(autoConnect = true))
+            m.remote.reconcile()
+            wait(450)
+            assertTrue(m.remote.armed)
+            state(m.glasses, "info", glasses.copy(worn = false))
+            m.remote.reconcile()
+            state(m.glasses, "info", glasses)
+            m.remote.reconcile()
+            m.remote.switch(false)
+            wait(500)
+            assertFalse(m.serviceActive || m.remote.armed || Storage(app).readOptions().remote)
+        } finally {
+            m.stopService()
+            controller.destroy()
+        }
+    }
+
     @Test fun removingTaskKeepsServiceAndPairedRemoteUntilExplicitStop() {
         val app = ApplicationProvider.getApplicationContext<DotchaApp>()
         val m = app.model
@@ -114,6 +258,7 @@ class ActiveAppsTest {
             assertEquals(target, m.remote.target)
             assertEquals(5101, notices.activeNotifications.single().id)
             assertEquals(CallChannels.standby, notices.activeNotifications.single().notification.channelId)
+            assertEquals("Turn off remote", notices.activeNotifications.single().notification.actions.single().title)
             assertTrue(CallChannels.visible(app))
             val settings = CallChannels.settings(app)
             assertEquals(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS, settings.action)
@@ -239,7 +384,7 @@ class ActiveAppsTest {
             m.stopCamera()
             settle()
             assertTrue(m.remote.armed)
-            service.onStartCommand(Intent("stop"), 0, 2)
+            assertEquals(Service.START_NOT_STICKY, service.onStartCommand(Intent("stop"), 0, 2))
             assertTrue(shadowOf(service).isStoppedBySelf)
             assertFalse(m.serviceRequested || m.remote.armed || m.options.remote)
             assertFalse(Storage(app).readOptions().remote)

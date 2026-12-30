@@ -73,8 +73,13 @@ class AudioRoutesTest {
         assertEquals(1, counts(music, Cue.Connecting))
         runBlocking { audio.begin(glasses, pair, pair.key) }
         assertTrue(audio.route?.bluetooth == true)
-        tick(1550)
-        assertTrue(counts(call, Cue.Connecting) > 0)
+        tick(590)
+        assertEquals(0, counts(call, Cue.Connecting))
+        tick(20)
+        assertEquals(1, counts(call, Cue.Connecting))
+        tick(2200)
+        assertEquals(2, counts(call, Cue.Connecting))
+        assertEquals(1, counts(music, Cue.Connecting))
         audio.connected()
         val tone = call.getResourcePlaybacks(Cue.Connected.resource).single()
         assertEquals(options.gain, tone.leftVolume)
@@ -112,7 +117,7 @@ class AudioRoutesTest {
         assertEquals(0, counts(music, Cue.Connecting) + counts(music, Cue.Ended))
     }
 
-    @Test fun cancelFromRemoteDuringServiceStartupProducesOneEndWithoutConnectedOrMorePulses() {
+    @Test fun cancelFromRemoteDuringServiceStartupProducesOneEndWithoutConnectedOrMoreRings() {
         load()
         val model = app.model
         val info = ReflectionHelpers.getField<MutableState<GlassesInfo>>(model.glasses, "info\$delegate")
@@ -162,8 +167,76 @@ class AudioRoutesTest {
         assertEquals(AudioManager.MODE_NORMAL, manager.mode)
     }
 
-    @Test fun lateLoadsAndCanceledPreviewsDoNotPlayStalePulses() {
+    @Test fun previewPausePreservesTheStreamAndTheSpaceBetweenRings() {
+        load()
+        val options = Options()
+        fun toggle() = audio.preview(Cue.Connecting, options)
+        fun rings() = counts(music, Cue.Connecting)
+        toggle()
+        tick(120)
+        toggle()
+        assertEquals(Cue.Connecting, audio.previewCue)
+        assertTrue(audio.previewPaused)
+        tick(5000)
+        assertEquals(1, rings())
+        toggle()
+        assertFalse(audio.previewPaused)
+        tick(470)
+        assertEquals(1, rings())
+        tick(20)
+        assertEquals(2, rings())
+        tick(500)
+        toggle()
+        tick(4000)
+        assertEquals(2, rings())
+        toggle()
+        tick(1680)
+        assertEquals(2, rings())
+        tick(20)
+        assertEquals(3, rings())
+        tick(3780)
+        assertEquals(6, rings())
+        assertEquals(Cue.Connecting, audio.previewCue)
+        tick(20)
+        assertNull(audio.previewCue)
+        assertFalse(audio.previewPaused)
+        tick(5000)
+        assertEquals(6, rings())
+        for (cue in Cue.entries - Cue.Connecting) {
+            audio.preview(cue, options)
+            assertEquals(cue, audio.previewCue)
+            tick(cue.durationMs + 10)
+            assertNull(audio.previewCue)
+        }
+    }
+
+    @Test fun pausedPreviewsYieldToTheNextButtonBackgroundOrARealCall() {
+        load()
+        val options = Options()
+        audio.preview(Cue.Connecting, options)
+        audio.preview(Cue.Connecting, options)
+        audio.preview(Cue.Connected, options)
+        assertEquals(Cue.Connected, audio.previewCue)
+        assertFalse(audio.previewPaused)
+        app.model.background()
+        assertNull(audio.previewCue)
+        tick(3000)
+        assertEquals(1, counts(music, Cue.Connecting))
+        audio.preview(Cue.Remote, options)
+        audio.startSounds(glasses, pair, options)
+        assertNull(audio.previewCue)
+        tick(610)
+        assertEquals(3, counts(music, Cue.Connecting))
+        audio.end()
+        tick(3000)
+        assertEquals(3, counts(music, Cue.Connecting))
+    }
+
+    @Test fun lateLoadsAndCanceledPreviewsDoNotPlayStaleRings() {
         val options = Options(callSounds = false)
+        audio.preview(Cue.Ended, options)
+        tick(400)
+        assertNull(audio.previewCue)
         audio.preview(Cue.Connecting, options)
         audio.preview(Cue.Connected, options)
         load()

@@ -13,6 +13,10 @@
         <item name="android:windowNoTitle">true</item>
     </style>
     <color name="icon_background">#0c0d12</color>
+    <!-- Adaptive layers are 1.5 times the visible icon. Leave room for
+         launcher masks, including the widest wing tips. -->
+    <fraction name="pet_inset">22.5%</fraction>
+    <fraction name="pet_wide_inset">25.5%</fraction>
     <color name="background">#ffffff</color>
     <bool name="light_system">true</bool>
 </resources>

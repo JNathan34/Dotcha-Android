@@ -1,11 +1,13 @@
 package uk.plexpoint.dotcha
 
 import android.graphics.Bitmap
+import android.media.SoundPool
 import android.os.Looper
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -15,6 +17,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.LooperMode
+import org.robolectric.util.ReflectionHelpers
 import java.io.File
 import java.time.Duration
 
@@ -160,6 +163,66 @@ class ScreensTest {
         ui.onNodeWithText("Call diagnostics").performScrollTo().performClick()
         checkBottom("callScroll")
         tap("hangup")
+    }
+
+    private fun openSoundPreviews() {
+        signedIn()
+        val cues = ReflectionHelpers.getField<CuePool>(model.audio, "mediaCues")
+        val player = shadowOf(ReflectionHelpers.getField<SoundPool>(cues, "pool"))
+        ui.runOnIdle { Cue.entries.forEach { player.notifyResourceLoaded(it.resource, true) } }
+        tap("preferences")
+        ui.onNodeWithTag("previewSounds").performScrollTo().performClick()
+    }
+
+    @Test fun soundPreviewsRespondOnlyToTheirOwnPlayPauseAndResumeButtons() {
+        openSoundPreviews()
+        val row = ui.onNodeWithTag("soundRowConnecting")
+        val button = ui.onNodeWithTag("soundConnecting")
+        val top = row.fetchSemanticsNode().boundsInRoot
+        val area = button.assertHasClickAction().assertWidthIsEqualTo(48.dp).assertHeightIsEqualTo(48.dp)
+            .assertContentDescriptionEquals("Play Connecting").fetchSemanticsNode().boundsInRoot
+        assertEquals(top.right, area.right, 1f)
+        assertEquals(top.center.y, area.center.y, 1f)
+        row.assertHasNoClickAction().performTouchInput { click(center) }
+        ui.runOnIdle { assertNull(model.audio.previewCue) }
+        button.performTouchInput { click(center) }
+        button.assertContentDescriptionEquals("Pause Connecting")
+        assertEquals(Cue.Connecting, model.audio.previewCue)
+        capture("47-sound-playing")
+        button.performTouchInput { click(center) }
+        button.assertContentDescriptionEquals("Resume Connecting")
+        advance(7500)
+        assertTrue(model.audio.previewPaused)
+        capture("48-sound-paused")
+        button.performTouchInput { click(center) }
+        button.assertContentDescriptionEquals("Pause Connecting")
+        advance(7000)
+        button.assertContentDescriptionEquals("Play Connecting")
+        assertNull(model.audio.previewCue)
+        button.performClick()
+        ui.onNodeWithTag("soundRemote").performTouchInput { click(center) }
+        button.assertContentDescriptionEquals("Play Connecting")
+        ui.onNodeWithTag("soundRemote").assertContentDescriptionEquals("Pause Remote standby")
+        advance(750)
+        assertNull(model.audio.previewCue)
+        button.performClick()
+        ui.onNodeWithText("Done").performClick()
+        ui.runOnIdle { assertNull(model.audio.previewCue) }
+    }
+
+    @Test @Config(qualifiers = "en-rGB-w360dp-h780dp-night-420dpi")
+    fun soundPreviewsStayAlignedOnANarrowDarkScreen() {
+        openSoundPreviews()
+        for (cue in Cue.entries) {
+            val control = ui.onNodeWithTag("sound" + cue.name).performScrollTo()
+                .assertIsDisplayed().assertWidthIsEqualTo(48.dp).assertHeightIsEqualTo(48.dp)
+            val row = ui.onNodeWithTag("soundRow" + cue.name).assertHasNoClickAction()
+            assertEquals(row.fetchSemanticsNode().boundsInRoot.right, control.fetchSemanticsNode().boundsInRoot.right, 1f)
+        }
+        ui.onNodeWithTag("soundConnecting").performScrollTo().performClick()
+        capture("49-sound-dark")
+        ui.onNodeWithContentDescription("Close").performClick()
+        ui.runOnIdle { assertNull(model.audio.previewCue) }
     }
 
     @Test fun soundPreviewsReturnToTheSamePlaceAndKeepStandbyAndTipsIndependent() {

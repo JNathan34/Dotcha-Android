@@ -1,6 +1,7 @@
 package uk.plexpoint.dotcha
 
 import android.content.pm.PackageManager
+import android.content.pm.ShortcutManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -10,6 +11,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.ByteArrayOutputStream
@@ -180,6 +182,31 @@ class PetLibraryTest {
     }
 
     @Suppress("DEPRECATION")
+    @Test fun existingPinnedArtworkUpdatesInPlaceOnlyOnce() {
+        val manager = app.getSystemService(ShortcutManager::class.java)
+        val launcher = PetLauncher(app)
+        shadowOf(manager).setIsRequestPinShortcutSupported(true)
+        val value = DotPicture(DotTint.Sky, shape = PetShape.Moth)
+        val previous = Bitmap.createBitmap(288, 288, Bitmap.Config.ARGB_8888)
+        assertTrue(launcher.syncShortcut(previous, true))
+        assertTrue(launcher.pinned())
+        val original = manager.pinnedShortcuts.single()
+        launcher.refreshPinnedLayout(value, null)
+        val updated = manager.pinnedShortcuts.single()
+        assertEquals(original.id, updated.id)
+        assertEquals(original.activity, updated.activity)
+        assertNotSame(original, updated)
+        launcher.refreshPinnedLayout(value, null)
+        assertSame(updated, manager.pinnedShortcuts.single())
+    }
+
+    @Test fun refreshNeverRequestsANewHomeScreenShortcut() {
+        val manager = app.getSystemService(ShortcutManager::class.java)
+        shadowOf(manager).setIsRequestPinShortcutSupported(true)
+        PetLauncher(app).refreshPinnedLayout(DotPicture(), null)
+        assertTrue(manager.pinnedShortcuts.isEmpty())
+    }
+
     @Test fun everyBundledIconTargetsTheSameActivityAndOnlyTheDefaultStartsEnabled() {
         val launcher = PetLauncher(app)
         val original = launcher.target(DotPicture())

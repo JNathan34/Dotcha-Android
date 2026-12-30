@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -17,7 +18,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 
 enum class Cue(val resource: Int, val title: String, val pattern: String, val durationMs: Long) {
-    Connecting(R.raw.call_pulse, "Connecting", "Soft pulse while the call connects", 184),
+    Connecting(R.raw.call_ring, "Connecting", "Two rings every 2.8 seconds", 400),
     Connected(R.raw.call_connected, "Call connected", "Two rising tones", 230),
     Ended(R.raw.call_ended, "Call ended", "Two falling tones, also when you cancel", 204),
     Remote(R.raw.remoteready, "Remote standby", "Long then short", 590),
@@ -54,6 +55,14 @@ internal class CuePool(app: Context, attributes: AudioAttributes) {
         return stream != 0
     }
 
+    fun pause() {
+        if (stream != 0) runCatching { pool.pause(stream) }
+    }
+
+    fun resume() {
+        if (stream != 0) runCatching { pool.resume(stream) }
+    }
+
     fun stop() {
         if (stream != 0) runCatching { pool.stop(stream) }
         stream = 0
@@ -77,7 +86,13 @@ class AudioRoutes(private val app: Context, private val scope: CoroutineScope, p
     private val mediaCues = runCatching { CuePool(app, media) }.getOrNull()
     private val voiceCues = runCatching { CuePool(app, voice) }.getOrNull()
     private var previewJob: Job? = null
-    private var previewing = false
+    var previewCue by mutableStateOf<Cue?>(null)
+        private set
+    var previewPaused by mutableStateOf(false)
+        private set
+    private var previewIndex = 0
+    private var nextPreviewAt = 0L
+    private var pausedAt = 0L
     private val sounds = CallSounds(scope, ::silence, ::releaseRoute)
     private var cueUntil = 0L
     private var previousMode = AudioManager.MODE_NORMAL
@@ -158,7 +173,6 @@ class AudioRoutes(private val app: Context, private val scope: CoroutineScope, p
                     namesMatch(current.name, mediaOutput.name))))
         }
         val output = candidate()
-        if (required != null || output != null) sounds.switchingToBluetoothCall()
         var selected = output?.takeIf { manager.setCommunicationDevice(it) }?.id
         if (output == null && required == null) available().firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
             ?.let { manager.setCommunicationDevice(it) }
@@ -220,31 +234,66 @@ class AudioRoutes(private val app: Context, private val scope: CoroutineScope, p
 
     fun cue(cue: Cue, options: Options) {
         if (cue == Cue.Remote) {
-            if (active || !sounds.canPlayStandby || mediaRoute() == null) return
+            if (active || previewCue != null || !sounds.canPlayStandby || mediaRoute() == null) return
         } else if (!active || route?.bluetooth != true) return
         stopPreview()
         play(cue, options, active)
     }
 
     fun preview(cue: Cue, options: Options) {
-        silence()
-        previewing = true
-        previewJob = scope.launch {
-            // Let someone hear the spacing without starting a real call.
-            repeat(if (cue == Cue.Connecting) 2 else 1) { index ->
-                if (index > 0) delay(CallSounds.INTERVAL)
+        val now = nowMs()
+        if (previewCue != cue) {
+            silence()
+            previewCue = cue
+            previewIndex = 0
+            nextPreviewAt = now
+        } else if (!previewPaused) {
+            previewJob?.cancel()
+            mediaCues?.pause()
+            voiceCues?.pause()
+            pausedAt = now
+            previewPaused = true
+            return
+        } else {
+            // Preserve the remainder of both a sample and any silent gap.
+            nextPreviewAt += now - pausedAt
+            if (cueUntil > pausedAt) cueUntil += now - pausedAt
+            mediaCues?.resume()
+            voiceCues?.resume()
+            previewPaused = false
+        }
+        previewJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            val count = if (cue == Cue.Connecting) 6 else 1
+            while (previewIndex < count) {
+                delay(nextPreviewAt - nowMs())
                 val until = nowMs() + 300L
-                while (nowMs() < until && !play(cue, options, active)) delay(40)
+                while (!play(cue, options, active)) {
+                    if (nowMs() >= until) {
+                        stopPreview()
+                        return@launch
+                    }
+                    delay(40L)
+                }
+                val start = nowMs()
+                if (previewIndex == 0 || start - nextPreviewAt > 120L) nextPreviewAt = start
+                previewIndex++
+                nextPreviewAt = if (previewIndex == count) start + cue.durationMs
+                    else nextPreviewAt + CallSounds.ringStep(previewIndex - 1)
             }
+            delay(nextPreviewAt - nowMs())
+            // Let SoundPool finish the tail naturally, including Bluetooth
+            // output latency. A new preview always stops its predecessor.
+            previewCue = null
         }
     }
 
     fun stopPreview() {
-        if (previewing) silence()
+        if (previewCue != null) silence()
     }
 
     fun silence() {
-        previewing = false
+        previewCue = null
+        previewPaused = false
         previewJob?.cancel()
         previewJob = null
         mediaCues?.stop()

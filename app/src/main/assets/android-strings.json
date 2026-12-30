@@ -1577,12 +1577,6 @@
     "ja": "通話を終了",
     "zh-Hans": "通话已结束"
   },
-  "Soft pulse while the call connects": {
-    "es": "Un pulso suave mientras se conecta la llamada",
-    "ko": "통화 연결 중 부드러운 신호음이 반복됩니다",
-    "ja": "接続中にやさしい音が繰り返し鳴ります",
-    "zh-Hans": "连接时轻柔的提示音会重复响起"
-  },
   "Two rising tones": {
     "es": "Dos tonos ascendentes",
     "ko": "점점 높아지는 두 번의 신호음",
@@ -1612,12 +1606,6 @@
     "ko": "효과음 음량",
     "ja": "効果音の音量",
     "zh-Hans": "提示音音量"
-  },
-  "A soft pulse repeats while connecting. Two tones rise when connected and fall when the call ends.": {
-    "es": "Un pulso suave se repite al conectar. Dos tonos suben al iniciar la llamada y bajan al finalizar.",
-    "ko": "연결 중에는 부드러운 신호음이 반복됩니다. 통화가 연결되면 두 음이 올라가고 종료되면 내려갑니다.",
-    "ja": "接続中はやさしい音が繰り返し鳴ります。接続時は上がる音、終了時は下がる音が2回鳴ります。",
-    "zh-Hans": "连接时会重复轻柔的提示音。接通时响起两声上扬音，结束时响起两声下降音。"
   },
   "This controls Dotcha’s sound effects. Voice volume stays the same.": {
     "es": "Controla los efectos de sonido de Dotcha. El volumen de la voz no cambia.",
@@ -1666,5 +1654,59 @@
     "ko": "Meta의 실시간 영상은 최대 720p, 30fps까지 지원합니다.",
     "ja": "Metaのライブ映像は最大720p、30 fpsに対応しています。",
     "zh-Hans": "Meta 的实时视频最高支持 720p、30 帧/秒。"
+  },
+  "Two rings every 2.8 seconds": {
+    "es": "Dos timbres cada 2,8 segundos",
+    "ko": "2.8초마다 두 번 울림",
+    "ja": "2.8秒ごとに2回鳴ります",
+    "zh-Hans": "每 2.8 秒响两声"
+  },
+  "A double ring repeats while connecting. Two tones rise when connected and fall when the call ends.": {
+    "es": "Al conectar se repite un timbre doble. Se oyen dos tonos ascendentes al iniciar la llamada y descendentes al finalizar.",
+    "ko": "연결 중에는 벨소리가 두 번씩 반복됩니다. 연결되면 두 음이 올라가고 종료되면 내려갑니다.",
+    "ja": "接続中は呼び出し音が2回ずつ繰り返し鳴ります。接続時は上がる音、終了時は下がる音が2回鳴ります。",
+    "zh-Hans": "连接时会重复响两声铃。接通时响起两声上扬音，结束时响起两声下降音。"
+  },
+  "Play %@": {
+    "es": "Reproducir %@",
+    "ko": "%@ 재생",
+    "ja": "%@を再生",
+    "zh-Hans": "播放%@"
+  },
+  "Pause %@": {
+    "es": "Pausar %@",
+    "ko": "%@ 일시 정지",
+    "ja": "%@を一時停止",
+    "zh-Hans": "暂停%@"
+  },
+  "Resume %@": {
+    "es": "Reanudar %@",
+    "ko": "%@ 재개",
+    "ja": "%@を再開",
+    "zh-Hans": "继续播放%@"
+  },
+  "Standby resumes when other audio stops.": {
+    "es": "El modo de espera se reanuda al detenerse el otro audio.",
+    "ko": "다른 오디오가 멈추면 대기 모드가 재개됩니다.",
+    "ja": "ほかの音声が停止すると待機を再開します。",
+    "zh-Hans": "其他音频停止后将恢复待机。"
+  },
+  "Music pauses standby. During playback a double-tap can skip a track. In standby, Next Track calls your Dot.": {
+    "es": "La música pausa el modo de espera. Durante la reproducción, dos toques pueden cambiar de pista. En espera, Siguiente pista llama a tu Dot.",
+    "ko": "음악 재생 중에는 대기가 일시 중지되며 두 번 탭하면 다음 곡으로 넘어갈 수 있습니다. 대기 중에는 다음 곡 버튼으로 Dot에 전화를 겁니다.",
+    "ja": "音楽の再生中は待機が一時停止し、ダブルタップで次の曲に進むことがあります。待機中は「次の曲」でDotに発信します。",
+    "zh-Hans": "播放音乐时会暂停待机，此时轻点两下可能会切歌。待机时按“下一首”可呼叫 Dot。"
+  },
+  "Turn off remote": {
+    "es": "Desactivar control remoto",
+    "ko": "리모컨 끄기",
+    "ja": "リモコンをオフにする",
+    "zh-Hans": "关闭遥控"
+  },
+  "Automatic standby restored": {
+    "es": "Se ha restablecido la espera automática",
+    "ko": "자동 대기 모드 복원됨",
+    "ja": "自動待機を復元しました",
+    "zh-Hans": "已恢复自动待机"
   }
 }

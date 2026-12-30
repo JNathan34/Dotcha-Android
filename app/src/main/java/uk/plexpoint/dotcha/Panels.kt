@@ -3,6 +3,7 @@ package uk.plexpoint.dotcha
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -16,6 +17,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.dismiss
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.window.Dialog as ComposeDialog
@@ -150,7 +152,7 @@ fun DurationPicker(m: Dotcha) {
             m.edit(m.options.copy(minutes = options[it]))
         }
         if (m.options.minutes == 0)
-            Note(tr("Standby has no timeout. During music playback, double-tapping may skip a track and standby may turn off. Next Track in Android media controls can also place a call."))
+            Note(tr("Music pauses standby. During playback a double-tap can skip a track. In standby, Next Track calls your Dot."))
     }
 }
 
@@ -230,7 +232,7 @@ private fun SettingsPanel(m: Dotcha) {
     }
     Section(tr("Sounds"), tr("This controls Dotcha’s sound effects. Voice volume stays the same.")) {
         ToggleLine(tr("Call sounds"), o.callSounds, Modifier.testTag("callSounds"), Symbol.Wave,
-            subtitle = tr("A soft pulse repeats while connecting. Two tones rise when connected and fall when the call ends.")) {
+            subtitle = tr("A double ring repeats while connecting. Two tones rise when connected and fall when the call ends.")) {
             m.edit(o.copy(callSounds = it))
         }
         DividerLine()
@@ -421,17 +423,37 @@ private fun TonePanel(m: Dotcha) {
         Section(tr(name)) {
             sounds.forEachIndexed { i, cue ->
                 if (i > 0) DividerLine()
-                Row(Modifier.fillMaxWidth().testTag("sound" + cue.name)
-                    .clickable(role = Role.Button) { m.audio.preview(cue, m.options) }
-                    .heightIn(min = 52.dp).padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically,
+                Row(Modifier.fillMaxWidth().testTag("soundRow" + cue.name)
+                    .heightIn(min = 64.dp).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Label(tr(cue.title), size = 16, weight = FontWeight.Medium)
                         Note(tr(cue.pattern))
                     }
-                    Glyph(Symbol.Play, size = 18.dp)
+                    PreviewButton(m, cue)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PreviewButton(m: Dotcha, cue: Cue) {
+    val selected = m.audio.previewCue == cue
+    val playing = selected && !m.audio.previewPaused
+    val label = tr(when {
+        playing -> "Pause %@"
+        selected -> "Resume %@"
+        else -> "Play %@"
+    }, tr(cue.title))
+    val enabled = !m.call.busy || m.call.live
+    Box(Modifier.size(48.dp).testTag("sound" + cue.name).clip(CircleShape)
+        .clickable(enabled, role = Role.Button) { m.audio.preview(cue, m.options) }
+        .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(40.dp).background(if (selected) colors.ink else colors.paper, CircleShape)
+            .border(1.dp, colors.separator, CircleShape), contentAlignment = Alignment.Center) {
+            Glyph(if (playing) Symbol.Pause else Symbol.Play, size = if (playing) 24.dp else 19.dp,
+                tint = if (!enabled) colors.muted else if (selected) colors.paper else colors.ink)
         }
     }
 }

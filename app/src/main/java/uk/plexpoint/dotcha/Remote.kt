@@ -23,7 +23,15 @@ class Remote(private val model: Dotcha) {
     val armed get() = state == RemoteState.Ready
     var target: Binding? = null
         private set
+    private var verifyCandidate: Job? = null
     private var candidate: Binding? = null
+        set(value) {
+            if (value != field) {
+                verifyCandidate?.cancel()
+                verifyCandidate = null
+                field = value
+            }
+        }
     private var candidateSince = 0L
     private var lastAction = -10000L
     private var handoff: RemoteHandoff? = null
@@ -148,6 +156,7 @@ class Remote(private val model: Dotcha) {
 
     fun beginCall() {
         clearHandoff()
+        candidate = null
         approvalRevision++
         shortcutDue = null
         transition(RemoteState.Calling)
@@ -237,6 +246,19 @@ class Remote(private val model: Dotcha) {
 
     fun reconcile() {
         if (model.call.busy) return
+        val keepService = model.audio.permitted && model.glasses.canKeepStandby
+        val readyForBackground = keepService && model.glasses.registered
+        val prepareStandby = readyForBackground || (keepService && prefs.knownPair != null && options.autoConnect)
+        if (model.restoring && model.continuousStandby) {
+            // Only reserve the foreground service. Until the account, Dot and
+            // glasses have been revalidated there must be no media controls.
+            candidate = null
+            target = null
+            clearHandoff()
+            if (prepareStandby && model.visible) model.startService()
+            transition(RemoteState.Waiting)
+            return
+        }
         val requested = model.dot != null && options.remote && !model.browser.needsLogin && !model.restoring
         if (!requested || model.page == Page.Login || model.page == Page.Choose) {
             if (state != RemoteState.Off || model.serviceRequested) deactivate(false)
@@ -255,8 +277,7 @@ class Remote(private val model: Dotcha) {
             clearHandoff()
             candidate = null
             target = null
-            if (model.serviceRequested && (!model.audio.permitted || !model.glasses.hasBluetooth ||
-                    !model.glasses.registered)) model.stopService()
+            if (!keepService) model.stopService()
             transition(RemoteState.Camera)
             return
         }
@@ -264,9 +285,11 @@ class Remote(private val model: Dotcha) {
         val media = if (model.glasses.registered && model.glasses.hasBluetooth) model.audio.mediaRoute() else null
         val pair = model.audio.binding(model.glasses.info, media, prefs.knownPair)
         val linked = model.glasses.registered && model.glasses.info.available
-        val readyForBackground = model.audio.permitted && model.glasses.registered && model.glasses.hasBluetooth
-        if (readyForBackground && model.visible && (linked || prefs.knownPair != null)) model.startService()
-        if (!readyForBackground && !model.call.busy) model.stopService()
+        // Prepare for the first wear even if the glasses are still in their
+        // case. When DAT temporarily drops out we can keep the existing slot.
+        if (prepareStandby && model.visible && (linked || prefs.knownPair != null || options.autoConnect))
+            model.startService()
+        if (!keepService) model.stopService()
         val playback = model.audio.otherAudio
         val returning = handoff?.takeIf {
             readyForBackground && options.continuous && model.serviceActive && !playback &&
@@ -275,7 +298,7 @@ class Remote(private val model: Dotcha) {
         }
         if (returning == null) handoff = null
         val stateNow = when {
-            !model.glasses.registered -> RemoteState.Waiting
+            !model.glasses.registered || !model.glasses.hasBluetooth -> RemoteState.Waiting
             !model.audio.permitted -> RemoteState.Microphone
             !linked -> if (prefs.knownPair == null) RemoteState.Waiting else RemoteState.Paused
             playback -> RemoteState.Busy
@@ -292,7 +315,14 @@ class Remote(private val model: Dotcha) {
             if (candidate != pair) {
                 candidate = pair
                 candidateSince = nowMs()
+                target = returning?.pair
                 transition(if (returning != null) RemoteState.Returning else RemoteState.Audio)
+                // Complete a stable pairing on time, even with the UI closed.
+                // Re-read both DAT and the audio route at the end of the wait.
+                verifyCandidate = model.scope.launch {
+                    delay(if (returning != null) 120L else 400L)
+                    if (candidate == pair && !armed) reconcile()
+                }
             } else if (nowMs() - candidateSince >= (if (returning != null) 120L else 400L)) {
                 target = pair
                 if (prefs.knownPair == null) prefs.knownPair = pair.key
@@ -341,6 +371,7 @@ class Remote(private val model: Dotcha) {
         val effect = RemotePolicy.effect(key, state, valid, !active && model.audio.otherAudio,
             model.call.live || model.call.phase == CallPhase.Recovering)
         if (effect == RemoteEffect.Ignore) return
+        if (effect == RemoteEffect.Recheck) return reconcile()
         lastAction = now
         lastCommand = when (key) {
             RemoteKey.Next -> "Next track"
@@ -357,8 +388,7 @@ class Remote(private val model: Dotcha) {
                 setContinuous(!options.continuous)
                 model.audio.cue(Cue.Remote, options)
             }
-            RemoteEffect.Disarm -> switch(false)
-            RemoteEffect.Ignore -> Unit
+            RemoteEffect.Recheck, RemoteEffect.Ignore -> Unit
         }
     }
 

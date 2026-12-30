@@ -15,7 +15,7 @@
 **Galaxy S24 Ultra · Android 13+ · ARM64**<br>
 This native Kotlin and Jetpack Compose port of [incago/Dotcha, iOS build 51](https://github.com/incago/Dotcha/tree/93fa7a84f8a3d1317cac06365f08a346384fbed5) runs alongside Meta AI. Pair your glasses there, then try the standalone camera in Dotcha before signing into ChatGPT.
 
-> **New in 1.0.7** · [Hear when a call connects or ends](docs/INSTALL.md#call-sounds). A soft pulse repeats while you wait. [Set video resolution and frame rate separately](docs/INSTALL.md#camera-and-gallery), see the incoming frame rate and preview the full 720p stream. Settings panels stay in place when you reach the bottom.
+> **New in 1.0.8** · [Glasses remote](docs/INSTALL.md#use-the-glasses-controls) can resume when you put the glasses back on. Listen for a [steady double ring](https://raw.githubusercontent.com/JNathan34/Dotcha-Android/main/docs/call-sounds.wav) while a call connects. [Preview sounds](docs/screens/sounds.png) has individual Play and Pause buttons, and [launcher icons](docs/screens/launcher-layout.png) give your pet more room.
 
 <p align="center"><a href="docs/INSTALL.md#personalise-your-dot"><img src="docs/screens/pets.gif" width="560" alt="Animated previews of the kitten, cloud and pixel moth drawn by Dotcha"></a></p>
 
@@ -80,7 +80,7 @@ This is an independent Android Studio project. The iOS checkout is optional and 
 
 - Use a recent Android Studio with its bundled JDK, the Android 37 SDK and Android SDK Build Tools 36.0.0. This project was built with JBR 25, Gradle 9.8.2, Android Gradle Plugin 9.4.1 and Kotlin Compose compiler 2.4.20.
 - Set `ANDROID_HOME` and `JAVA_HOME` or open the project in Android Studio. The first build downloads Maven and Gradle dependencies. The project uses Google Maven and Maven Central.
-- Minimum Android 13 (API 33). Target API 36. Version 1.0.7, code 58. The release APK is ARM64. The debug app uses a separate package with the `.debug` suffix and cannot install release updates.
+- Minimum Android 13 (API 33). Target API 36. Version 1.0.8, code 59. The release APK is ARM64. The debug app uses a separate package with the `.debug` suffix and cannot install release updates.
 
 On Windows PowerShell, from this folder, run the following commands.
 

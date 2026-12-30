@@ -79,7 +79,7 @@ Tap the picture or pencil on Home, or open **Settings → Edit Dot picture**. Ch
 - **Pet** offers Classic and 11 animated designs. Pick one shape, then choose from ten colours. Tap shuffle to try an outfit or tap the animated preview to wave. Pause switches off motion on Home and in calls, too. Dotcha respects Android’s animation setting.
 - **Face** changes the expression and cheeks. **Wear** combines glasses, a hat or headphones, and a bow tie, scarf or other neckwear. Change the accessory colour independently. Classic keeps the original drawing intact. Picking a face or accessory on Classic switches to the animated Cloud.
 - **Choose photo** opens Android’s photo picker. Drag, pinch, or use the arrows and zoom slider to crop. **Restore original → Save** clears the chosen picture. Your photo is never sent to ChatGPT.
-- **Icon** matches the app drawer icon to the built-in shape and colour. Android uses [packaged launcher icons](https://developer.android.com/guide/topics/manifest/activity-alias-element). Photos and imported pets keep the default drawer icon. To show the full look, choose **Add Home screen shortcut → Save** and confirm with your launcher. This [separate shortcut](https://developer.android.com/develop/ui/compose/system/shortcuts/creating-shortcuts) updates when you save another look. Both icons are still images. Some launchers may move, badge, recolour or cache them.
+- **Icon** matches the app drawer icon to the built-in shape and colour. Android uses [packaged launcher icons](https://developer.android.com/guide/topics/manifest/activity-alias-element). Photos and imported pets keep the default drawer icon. To show the full look, choose **Add Home screen shortcut → Save** and confirm with your launcher. This [separate shortcut](https://developer.android.com/develop/ui/compose/system/shortcuts/creating-shortcuts) updates when you save another look. The editor shows both icons with the phone’s adaptive mask and [more space around each character](screens/launcher-layout.png). Existing pinned pictures refresh when you open the updated app. Both icons are still images. Some launchers may move, badge, recolour or cache them.
 
 ### Import your ChatGPT or Codex pets
 
@@ -117,11 +117,13 @@ Dotcha follows [the original project’s unofficial ChatGPT integration](https:/
 
 ## Call sounds
 
-Go to **Settings → Sounds → Preview sounds** to [try each sound](screens/sounds.png) without calling. The connecting preview pulses twice. In a real call it repeats until the connection succeeds or the attempt ends.
+[Listen to a nine-second sample of the double ring, connection and hang-up sounds](https://raw.githubusercontent.com/JNathan34/Dotcha-Android/main/docs/call-sounds.wav).
+
+Go to **Settings → Sounds → Preview sounds** to [try each sound](screens/sounds.png) without calling. Tap the circular **Play** button beside the sound you want to hear. **Pause** holds your place, including the gap between rings. Tap **Play** again to resume. Choosing another sound or leaving the panel stops the preview. The connecting preview plays three double rings. During a call the same pattern repeats until the call connects or ends.
 
 | What you hear | What it means |
 | --- | --- |
-| A soft repeating pulse | Dotcha is connecting or trying to reconnect. |
+| A double ring every 2.8 seconds | Dotcha is connecting or trying to reconnect. |
 | Two rising tones | Call audio is ready. |
 | Two falling tones | Local call audio has stopped, or the attempt was cancelled or failed. Server cleanup can continue separately. |
 
@@ -140,13 +142,15 @@ Pause other media and choose the glasses in the Samsung **Media output** panel. 
 | Triple-tap or Previous Track during standby | Switch between **Continuous standby** and **One call**. |
 | Long-press the Dotcha launcher icon | **Call Dot** dials. **Auto-connect glasses** tries to resume an existing unlimited standby. |
 
-For ongoing standby, turn on **Glasses remote**, choose **Settings → Standby time → No limit** and leave **Call options → Continuous standby** on. Wait for the long–short tone. You can now swipe Dotcha away from Recents. Its foreground service remains in **Active apps**. Standby keeps the camera and microphone off. An existing call can continue after you leave the screen.
+**Glasses remote**, **Auto-connect glasses**, **Continuous standby** and **No limit** are the defaults. Open Dotcha once after installing an update. After sign-in and registration, Dotcha can wait for the glasses while they’re still in their case. You can swipe it away from Recents and see it in **Active apps**. Putting the same glasses back on restores the remote once Bluetooth media audio reconnects. Listen for the long–short standby tone. The camera and microphone stay off in standby.
+
+**Upgrading from 1.0.7 or earlier** may switch the remote back on once. Older versions recorded a headset pause and a manual stop identically. This repair only applies to previously ready, unlimited automatic standby with a saved Dot and a matching stop entry. Look for **Automatic standby restored** under **Settings → Remote recovery history**. Hands-free camera approval stays off. Turning the switch off in this version keeps it off.
 
 **To call again quickly**, double-tap once to hang up, then double-tap again when you want another call. If Android is still restoring the glasses audio, Dotcha can remember one new Next Track command for up to four seconds after hangup. It checks the same Dot, glasses and audio device before using it. Removing the glasses, starting other media or opening the camera cancels the request. In **One call** mode, standby ends when you hang up.
 
 **To hide the idle notification**, open **Settings → Glasses remote → Standby notification**. On the [Android category screen](https://developer.android.com/develop/ui/compose/notifications/channels) switch off **Glasses standby**. Leave app notifications and **Dot calls** enabled for in-call controls. Android still lists Dotcha in **Active apps**. To restore the standby notification, return to the same setting. If notifications for the whole app are off, enable them first and then open the standby setting again.
 
-To stop standby, turn off **Glasses remote**. Choosing **Stop** in [Android’s Active apps](https://developer.android.com/develop/background-work/services/fgs/handle-user-stopping) ends the app, including calls. Open Dotcha again to resume. Other media, power restrictions and Bluetooth changes can interrupt standby. Reconnecting alone never dials or takes a photo. A reminder to check the connection can appear if recovery fails, at most once every 15 minutes.
+To stop standby, turn off **Glasses remote** or choose **Turn off remote** on the standby notification. Choosing **Stop** in [Android’s Active apps](https://developer.android.com/develop/background-work/services/fgs/handle-user-stopping) ends the app, including calls. Open Dotcha again to resume. Other media and Bluetooth changes can pause standby without turning off the switch. With automatic standby enabled, [Android can restart an existing service](https://developer.android.com/reference/android/app/Service#START_STICKY) after reclaiming memory. Dotcha checks the saved account and glasses again. After a reboot, force-stop or a power restriction that closes the service, open Dotcha once to [start standby from a visible screen](https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start). Reconnecting alone never dials or takes a photo. A reminder to check the connection can appear if recovery fails, at most once every 15 minutes.
 
 ## Ask by voice
 

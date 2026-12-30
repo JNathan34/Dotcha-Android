@@ -501,13 +501,8 @@ private fun IconOptions(m: Dotcha, draft: DotPicture, sheet: Bitmap?, pin: Boole
     Section(tr("App icon")) {
         Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(13.dp)) {
-            Box(Modifier.size(72.dp).clip(RoundedCornerShape(19.dp)).background(Color(0xff101116)),
-                contentAlignment = Alignment.Center) {
-                if (draft.builtIn && draft.matchIcon && draft != DotPicture() &&
-                    (draft.shape != PetShape.Classic || draft.tint != DotTint.Original)) {
-                    CompositionLocalProvider(LocalPicture provides DotPicture(draft.tint, shape = draft.shape)) { Avatar(70.dp) }
-                } else Image(androidx.compose.ui.res.painterResource(R.drawable.dot_specs), null, Modifier.size(66.dp))
-            }
+            val icon = remember(launcher, draft) { launcher.preview(draft, 192).asImageBitmap() }
+            Image(icon, null, Modifier.size(72.dp).testTag("drawerPreview"))
             Note(tr(if (draft.builtIn) "The app drawer uses your pet’s shape and colour. Android may take a moment to update."
                 else "Imported pets and photos use the original app icon. Add an exact copy to your Home screen below."),
                 Modifier.weight(1f))
@@ -519,11 +514,12 @@ private fun IconOptions(m: Dotcha, draft: DotPicture, sheet: Bitmap?, pin: Boole
         }
     }
     Section(tr("Home screen")) {
-        val exact = remember(draft, sheet) { PetIcon.bitmap(m.app, draft, sheet, 192).asImageBitmap() }
+        val exact = remember(launcher, draft, sheet) {
+            launcher.preview(draft, 192, shortcut = true, sheet = sheet).asImageBitmap()
+        }
         Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(13.dp)) {
-            Box(Modifier.size(72.dp).clip(RoundedCornerShape(19.dp)).background(Color(0xff101116)),
-                contentAlignment = Alignment.Center) { Image(exact, null, Modifier.size(70.dp)) }
+            Image(exact, null, Modifier.size(72.dp).testTag("shortcutPreview"))
             Note(tr(when {
                 pinned -> "Your pinned shortcut will update when you save."
                 !available -> "Your launcher doesn’t support pinned shortcuts."

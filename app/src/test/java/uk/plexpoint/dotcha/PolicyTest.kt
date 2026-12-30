@@ -113,7 +113,9 @@ class PolicyTest {
                 }
                 if (state == RemoteState.Calling && key in setOf(RemoteKey.Next, RemoteKey.Stop, RemoteKey.Pause, RemoteKey.Toggle, RemoteKey.Play))
                     assertEquals(RemoteEffect.End, effect)
-                if (state == RemoteState.Ready && (!valid || playing)) assertEquals(RemoteEffect.Disarm, effect)
+                if (state == RemoteState.Ready && (!valid || playing)) assertEquals(RemoteEffect.Recheck, effect)
+                if (state == RemoteState.Ready && valid && !playing && key != RemoteKey.Next && key != RemoteKey.Previous)
+                    assertEquals(RemoteEffect.Ignore, effect)
             }
         assertEquals(1, triggers)
         assertEquals(RemoteEffect.ChangeMode, RemotePolicy.effect(RemoteKey.Previous, RemoteState.Ready, true, false))

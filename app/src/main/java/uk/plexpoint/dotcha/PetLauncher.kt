@@ -7,6 +7,8 @@ import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.graphics.Bitmap
 import android.graphics.drawable.Icon
+import androidx.core.content.edit
+import androidx.core.graphics.drawable.toBitmap
 
 /** Only static, manifest-backed aliases can represent an app in the drawer.
  * An optional launcher-pinned shortcut can use the full locally rendered bitmap. */
@@ -16,6 +18,31 @@ internal class PetLauncher(private val app: DotchaApp) {
     private val prefix = MainActivity::class.java.name.substringBeforeLast('.')
     private val original = ComponentName(app.packageName, "$prefix.MainActivity")
     private val pinId = "dotcha.picture"
+
+    @Suppress("DEPRECATION")
+    fun preview(picture: DotPicture, size: Int, shortcut: Boolean = false, sheet: Bitmap? = null): Bitmap {
+        // Render the very same adaptive drawable (including the phone's mask)
+        // as the launcher, even if the proposed alias is currently disabled.
+        val drawable = if (shortcut) {
+            Icon.createWithAdaptiveBitmap(PetIcon.bitmap(app, picture, sheet, size * 3 / 2, adaptive = true))
+                .loadDrawable(app)
+        } else {
+            val id = runCatching {
+                packages.getActivityInfo(target(picture), PackageManager.MATCH_DISABLED_COMPONENTS).iconResource
+            }.getOrDefault(R.mipmap.ic_launcher)
+            app.getDrawable(id.takeIf { it != 0 } ?: R.mipmap.ic_launcher)
+        }
+        return requireNotNull(drawable ?: app.getDrawable(R.mipmap.ic_launcher)).toBitmap(size, size)
+    }
+
+    fun refreshPinnedLayout(picture: DotPicture, sheet: Bitmap?) {
+        val prefs = app.getSharedPreferences("dotcha", android.content.Context.MODE_PRIVATE)
+        if (prefs.getBoolean("paddedShortcut", false)) return
+        // A pinned shortcut holds a bitmap from the previous installation.
+        // Refresh only an existing pin. Never prompt for a new one on upgrade.
+        if (pinned() && !syncShortcut(PetIcon.bitmap(app, picture, sheet, 288, adaptive = true), false)) return
+        prefs.edit { putBoolean("paddedShortcut", true) }
+    }
 
     fun target(picture: DotPicture): ComponentName {
         if (!picture.matchIcon || !picture.builtIn ||

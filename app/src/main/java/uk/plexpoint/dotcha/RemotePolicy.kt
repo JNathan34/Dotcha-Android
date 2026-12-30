@@ -1,7 +1,7 @@
 package uk.plexpoint.dotcha
 
 enum class RemoteKey { Next, Previous, Toggle, Pause, Play, Stop }
-enum class RemoteEffect { Call, End, ChangeMode, Disarm, Ignore }
+enum class RemoteEffect { Call, End, ChangeMode, Recheck, Ignore }
 enum class RemoteState(val label: String) {
     Off("Off"), Waiting("Waiting for glasses"), Audio("Waiting for glasses audio"), Busy("Waiting for playback"),
     Paused("Standby resumes when you put the same glasses back on and their audio reconnects."),
@@ -40,11 +40,13 @@ object RemotePolicy {
             else -> RemoteEffect.Ignore
         }
         if (state != RemoteState.Ready) return RemoteEffect.Ignore
-        if (!valid || playing) return RemoteEffect.Disarm
+        // Android and headsets can send Pause/Stop when removed, folded or
+        // changing audio profiles. Transport keys never edit the user's switch.
+        if (!valid || playing) return RemoteEffect.Recheck
         return when (key) {
             RemoteKey.Next -> RemoteEffect.Call
             RemoteKey.Previous -> RemoteEffect.ChangeMode
-            else -> RemoteEffect.Disarm
+            else -> RemoteEffect.Ignore
         }
     }
 

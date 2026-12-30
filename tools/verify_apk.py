@@ -38,7 +38,7 @@ def verify_sounds(archive):
             "SoundPool needs seekable sound resources")
     require(sorted(archive.read(p) for p in paths) == sorted(expected.values()),
             "Notification sounds differ from the source")
-    for name, ms in (("call_pulse", 184), ("call_connected", 230), ("call_ended", 204)):
+    for name, ms in (("call_ring", 400), ("call_connected", 230), ("call_ended", 204)):
         with wave.open(BytesIO(expected[name]), "rb") as wav:
             require((wav.getnchannels(), wav.getsampwidth(), wav.getframerate()) == (1, 2, 24000),
                     "Unexpected call audio format")
@@ -50,7 +50,14 @@ def verify_sounds(archive):
             def crossings(part):
                 return sum(a <= 0 < b for a, b in zip(part, part[1:]))
             change = crossings(pcm[-1440:]) - crossings(pcm[:1440])
-            if name == "call_connected":
+            if name == "call_ring":
+                from math import pi, sin
+                for hz in (400, 450):
+                    for start in (960, 3840, 6720):
+                        part = pcm[start:start+1920]
+                        component = 2 * sum(v * sin(2*pi*hz*i/24000) for i,v in enumerate(part)) / len(part)
+                        require(4500 < component < 6600, "Check the steady dual-frequency ringback")
+            elif name == "call_connected":
                 require(change > 5, "Connected sound should rise")
             elif name == "call_ended":
                 require(change < -5, "End sound should fall")
@@ -77,7 +84,7 @@ def verify_launchers(manifest):
                  (project / 'app/src/main/res/drawable-nodpi').glob('pet_*_art.png')}
     available.add(base + 'MainActivity')
     require(len(available) == 120, 'Unexpected pet icon set')
-    icons, names, enabled = set(), set(), set()
+    icons, names, enabled = {}, set(), set()
     entries = re.split(r'\n(?= {10}E: )', manifest)
     concrete = False
     for entry in entries:
@@ -98,12 +105,31 @@ def verify_launchers(manifest):
         icon = re.search(r'android:icon\([^)]+\)=@(0x[\da-f]+)', entry)
         require(icon and icon[1] not in icons, 'Repeated or absent launcher icon')
         names.add(component)
-        icons.add(icon[1])
+        icons[icon[1]] = 'ic_launcher' if component == base + 'MainActivity' else component.rsplit('.', 1)[1]
         if not re.search(r'android:enabled\([^)]+\)=false', entry):
             enabled.add(component)
     require(concrete and names == available and enabled == {base + 'MainActivity'},
             'Launcher aliases or Meta callback missing')
+    verify_icon_insets(icons)
     print('PASS  120 launcher icons, 1 enabled default, always-on activity and Meta callback')
+
+def verify_icon_insets(icons):
+    """Resolve optimised APK resource names and check the actual launcher layers."""
+    table = run("aapt2", "dump", "resources")
+    ids = {}
+    for name, value in (('pet_inset', 0.225), ('pet_wide_inset', 0.255)):
+        entry = re.search(r'resource (0x[\da-f]+) fraction/' + name + r'\s+\(\) ([\d.]+)%', table)
+        require(entry and abs(float(entry[2]) - value) < 0.0001, 'Unexpected icon margin ' + name)
+        ids[name] = entry[1]
+    files = re.findall(r'resource (0x[\da-f]+) mipmap/(\w+)\s+\(anydpi\) \(file\) (\S+\.xml)', table)
+    require(len(files) == len(icons), 'Expected one adaptive drawable per icon')
+    for resource, name, path in files:
+        require(icons.get(resource) == name, 'Wrong launcher artwork ' + name)
+        xml = run("aapt2", "dump", "xmltree", "--file", path)
+        slot = 'pet_wide_inset' if name.startswith('pet_moth_') else 'pet_inset'
+        inset = re.search(r'android:inset\([^)]+\)=@(0x[\da-f]+)', xml)
+        require(inset and inset[1] == ids[slot], 'Wrong icon padding ' + name)
+    print('PASS  adaptive padding on all drawer icons, including the wider wings')
 
 def verify():
     signature = run("apksigner", "verify", "--verbose", "--print-certs")

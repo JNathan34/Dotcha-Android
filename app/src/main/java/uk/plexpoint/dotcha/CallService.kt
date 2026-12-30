@@ -10,6 +10,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -56,6 +59,15 @@ class CallService : Service() {
     private var finishing = false
     private var lastNotice = ""
     private val updates = Handler(Looper.getMainLooper())
+    private val audioManager by lazy { getSystemService(AudioManager::class.java) }
+    private val devices = object : AudioDeviceCallback() {
+        private fun changed() {
+            if (model.service === this@CallService && model.serviceRequested && model.options.remote &&
+                !model.call.busy && (model.dot != null || model.restoring)) model.remote.reconcile()
+        }
+        override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) = changed()
+        override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) = changed()
+    }
     private var nextNoticeAt = 0L
     private val flush = Runnable {
         if (model.service === this && model.serviceRequested) model.refreshNotification()
@@ -72,15 +84,23 @@ class CallService : Service() {
         notifications = CallChannels.ensure(this)
         notifications.cancel(controlsId)
         model.service = this
+        audioManager.registerAudioDeviceCallback(devices, updates)
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    private fun restartMode() = if (model.serviceRequested && model.continuousStandby)
+        START_STICKY else START_NOT_STICKY
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent == null && !model.serviceRequested) {
+            if (!model.resumeStandbyService(::refresh)) stopSelf()
+            return restartMode()
+        }
         val callAction = intent?.action in setOf("end", "mute", "handsOff")
         if (callAction && (intent?.identifier != model.call.callToken || !model.call.busy)) {
             if (!model.serviceRequested) stopSelf()
-            return START_NOT_STICKY
+            return restartMode()
         }
         when (intent?.action) {
             "end" -> model.call.end()
@@ -92,12 +112,15 @@ class CallService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        try { refresh() }
+        try {
+            refresh()
+            if (model.options.remote && (model.dot != null || model.restoring)) model.remote.reconcile()
+        }
         catch (_: Exception) {
             model.serviceError()
             stopSelf()
         }
-        return START_NOT_STICKY
+        return restartMode()
     }
 
     private fun action(name: String) = PendingIntent.getService(this, name.hashCode(),
@@ -147,11 +170,15 @@ class CallService : Service() {
             active -> tr(call.phase.title)
             model.remote.redialQueued -> tr("Calling again when glasses audio is ready")
             call.backgroundFailure != null -> call.backgroundFailure.orEmpty()
+            model.remote.state == RemoteState.Off && model.continuousStandby -> tr("Waiting for glasses")
             model.remote.armed -> tr(if (model.options.continuous) "Dot call · Continuous standby" else "Dot call · Next Track to call")
             else -> tr(model.remote.state.label)
         }
+        val connectedType = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+        val keepDevice = model.glasses.canKeepStandby &&
+            (types and connectedType != 0 || (model.continuousStandby && model.storage.knownPair != null))
         val nextTypes = ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or
-            if (model.glasses.hasBluetooth && model.glasses.registered) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0
+            if (keepDevice || (model.glasses.hasBluetooth && model.glasses.registered)) connectedType else 0
         val signature = listOf(call.callToken, active, title, detail, call.canMute, call.muted, hands, nextTypes).joinToString()
         // Samsung/Android can drop bursts of updates for the same notification.
         // Coalesce intermediate phases, then read the latest state at delivery.
@@ -188,7 +215,7 @@ class CallService : Service() {
                 tr(if (call.muted) "Unmute" else "Mute"), action("mute")).build())
             if (hands) note.addAction(Notification.Action.Builder(null, tr("Turn off hands-free"), action("handsOff")).build())
         } else {
-            note.addAction(Notification.Action.Builder(null, tr("Stop"), action("stop")).build())
+            note.addAction(Notification.Action.Builder(null, tr("Turn off remote"), action("stop")).build())
         }
         // Re-promoting a service after Recents removal can trigger a fresh
         // background microphone eligibility check. Keep its original slot.
@@ -217,6 +244,7 @@ class CallService : Service() {
         super.onTaskRemoved(rootIntent)
     }
     override fun onDestroy() {
+        audioManager.unregisterAudioDeviceCallback(devices)
         updates.removeCallbacks(flush)
         notifications.cancel(controlsId)
         releasePower()

@@ -121,6 +121,44 @@ class AndroidDataTest {
         assertEquals(0L, store.lastRecoveryNotice)
     }
 
+    @Test fun repairOldAutomaticOffOnceAndRememberEveryNewOptOut() {
+        val prefs = app.getSharedPreferences("dotcha", Context.MODE_PRIVATE)
+        val store = Storage(app)
+        fun legacy() {
+            prefs.edit().clear().putBoolean("remote", false).apply()
+            store.selection = Dot("space", "one", "thread", "Test")
+            store.events = listOf(RecoveryEvent(20, "App", "Turned off manually"),
+                RecoveryEvent(10, "Glasses status changed", "Glasses reconnected"))
+        }
+        legacy()
+        store.events = listOf(RecoveryEvent(30, "Shortcut", "No continuous standby to resume")) + store.events
+        assertTrue(store.readOptions().remote)
+        assertTrue(Storage(app).readOptions().remote)
+        assertEquals("Automatic standby restored", store.events.first().outcome)
+        assertEquals(1, store.events.count { it.outcome == "Automatic standby restored" })
+        assertNull(store.knownPair)
+        assertNull(store.autoGrant)
+        store.writeOptions(Options(remote = false))
+        assertFalse(Storage(app).readOptions().remote)
+        for (option in listOf("continuous", "autoConnect")) {
+            legacy()
+            prefs.edit().putBoolean(option, false).apply()
+            assertFalse(store.readOptions().remote)
+        }
+        legacy()
+        prefs.edit().putInt("minutes", 30).apply()
+        assertFalse(store.readOptions().remote)
+        legacy()
+        store.events = emptyList()
+        assertFalse(store.readOptions().remote)
+        legacy()
+        store.selection = null
+        assertFalse(store.readOptions().remote)
+        legacy()
+        store.events = listOf(RecoveryEvent(30, "Remote", "One-call mode ended")) + store.events
+        assertFalse(store.readOptions().remote)
+    }
+
     @Test fun selectedIdsSurviveButNamesAndAccountHintsDoNotGetSaved() {
         val store = Storage(app)
         assertEquals(Options(), store.readOptions())

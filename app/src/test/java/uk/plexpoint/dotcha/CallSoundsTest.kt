@@ -20,7 +20,7 @@ class CallSoundsTest {
         sounds.connected()
         sounds.connected()
         advanceTimeBy(6000)
-        assertEquals(listOf(Cue.Connecting to 0L, Cue.Connecting to 1450L, Cue.Connecting to 2900L,
+        assertEquals(listOf(Cue.Connecting to 0L, Cue.Connecting to 600L, Cue.Connecting to 2800L,
             Cue.Connected to 3100L), notes)
         sounds.connecting()
         advanceTimeBy(1550)
@@ -32,23 +32,42 @@ class CallSoundsTest {
         assertEquals(8, notes.size)
     }
 
-    @Test fun immediateProfileSwitchGivesTheVoiceRouteOneEarlyPulseUnlessAlreadyConnected() = runTest {
+    @Test fun pairedRingsKeepTheSamePaceUntilConnectionOrCancellation() = runTest {
         val notes = mutableListOf<Pair<Cue, Long>>()
         val sounds = CallSounds(this, {}, {}) { testScheduler.currentTime }
         sounds.start { notes.add(it to testScheduler.currentTime) }
-        advanceTimeBy(25)
-        sounds.switchingToBluetoothCall()
-        advanceTimeBy(2100)
-        assertEquals(listOf(0L, 640L, 2090L), notes.map { it.second })
+        advanceTimeBy(8350)
+        assertEquals(listOf(0L, 600L, 2800L, 3400L, 5600L, 6200L), notes.map { it.second })
         sounds.end()
         sounds.start { notes.add(it to testScheduler.currentTime) }
-        sounds.switchingToBluetoothCall()
         advanceTimeBy(200)
         sounds.connected()
         advanceTimeBy(3000)
         assertEquals(Cue.Connected, notes.last().first)
-        assertEquals(6, notes.size)
+        assertEquals(9, notes.size)
         sounds.end()
+    }
+
+    @Test fun missedBluetoothDeadlineStartsAFreshPairWithoutBunching() = runTest {
+        val times = mutableListOf<Long>()
+        val sounds = CallSounds(this, {}, {}) { testScheduler.currentTime }
+        var ready = true
+        sounds.start { ready && times.add(testScheduler.currentTime) }
+        ready = false
+        advanceTimeBy(1300)
+        ready = true
+        advanceTimeBy(3600)
+        assertEquals(listOf(0L, 1320L, 1920L, 4120L, 4720L), times)
+        sounds.reset()
+    }
+
+    @Test fun shortBluetoothDelayCannotAddAThirdRing() = runTest {
+        val times = mutableListOf<Long>()
+        val sounds = CallSounds(this, {}, {}) { testScheduler.currentTime }
+        sounds.start { (testScheduler.currentTime !in 500L..830L) && times.add(testScheduler.currentTime) }
+        advanceTimeBy(4000)
+        assertEquals(listOf(0L, 840L, 3040L, 3640L), times)
+        sounds.reset()
     }
 
     @Test fun cancelBeforeConnectedDoesNotWaitForHangupOrPlayTheOldConnectionSound() = runTest {
@@ -135,11 +154,11 @@ class CallSoundsTest {
         sounds.start { notes.add(it) }
         available = true
         advanceTimeBy(850)
-        assertEquals(listOf(Cue.Connecting), notes)
+        assertEquals(listOf(Cue.Connecting, Cue.Connecting), notes)
         sounds.reset()
         sounds.end()
         advanceTimeBy(4000)
-        assertEquals(1, notes.size)
+        assertEquals(2, notes.size)
     }
 
     @Test fun disabledSoundsAndAudioFocusLossStopBothTimersAndOutput() = runTest {

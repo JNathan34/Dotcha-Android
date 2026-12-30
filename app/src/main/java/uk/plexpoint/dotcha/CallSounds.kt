@@ -4,6 +4,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
@@ -19,7 +20,6 @@ internal class CallSounds(
     private var timer: Job? = null
     private var play: ((Cue) -> Boolean)? = null
     private var current: Cue? = null
-    private var lastPulse: Long? = null
     private var standbyAfter = 0L
     val canPlayStandby get() = clock() >= standbyAfter
 
@@ -34,31 +34,26 @@ internal class CallSounds(
         val output = play ?: return
         if (current == Cue.Connecting || current == Cue.Ended) return
         replace(Cue.Connecting)
-        lastPulse = null
-        pulse(output)
-    }
-
-    fun switchingToBluetoothCall() {
-        // Android can suspend media in the middle of the first pulse. Give
-        // the call profile one early chance without playing two on top of
-        // each other or holding up connection setup.
-        val output = play ?: return
-        val elapsed = clock() - (lastPulse ?: return)
-        if (current != Cue.Connecting || elapsed !in 0L..300L) return
-        timer?.cancel()
-        pulse(output, 640L - elapsed)
-    }
-
-    private fun pulse(output: (Cue) -> Boolean, wait: Long = 0L) {
         timer = scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            if (wait > 0L) delay(wait)
-            while (true) {
-                // Schedule the next pulse only after a successful playback.
-                // Never catch up by playing a burst after a blocked main loop.
-                if (output(Cue.Connecting)) {
-                    lastPulse = clock()
-                    delay(INTERVAL)
-                } else delay(RETRY)
+            var due = clock()
+            var index = 0
+            while (isActive) {
+                delay(due - clock())
+                // Verify the output for each ring. The first can go to media
+                // and the second to Bluetooth call audio without an extra beep.
+                val now = clock()
+                if (!output(Cue.Connecting)) {
+                    delay(RETRY)
+                    continue
+                }
+                // Keep the beat anchored to its start. A slightly late second
+                // ring is still the second one. Only start a fresh pair if the
+                // route missed a whole beat, and never play a catch-up burst.
+                if (now - due > 120L) {
+                    if (now - due >= ringStep(0)) index = 0
+                    due = now
+                }
+                due += ringStep(index++)
             }
         }
     }
@@ -118,7 +113,8 @@ internal class CallSounds(
     }
 
     companion object {
-        const val INTERVAL = 1450L
+        // Ring 400 ms, rest 200 ms, ring 400 ms, rest 1.8 s.
+        fun ringStep(index: Int) = if (index % 2 == 0) 600L else 2200L
         private const val RETRY = 60L
     }
 }

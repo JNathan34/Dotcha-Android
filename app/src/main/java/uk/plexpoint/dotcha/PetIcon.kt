@@ -19,8 +19,14 @@ internal object PetIcon {
         val canvas = Canvas(output)
         val side = size.toFloat()
         if (adaptive) {
-            canvas.drawColor(0xff101116.toInt())
-            canvas.scale(.73f, .73f, side / 2f, side / 2f)
+            canvas.drawColor(context.getColor(R.color.icon_background))
+            val wide = picture.shape == PetShape.Moth || picture.petId != null ||
+                picture.style.hat != Headwear.None
+            val inset = if (wide) R.fraction.pet_wide_inset else R.fraction.pet_inset
+            // A photo is an edge-to-edge crop. Character art needs padding
+            // inside the part left visible by the launcher's adaptive mask.
+            val scale = if (picture.photo != null) 2f / 3f else 1f - 2f * context.resources.getFraction(inset, 1, 1)
+            canvas.scale(scale, scale, side / 2f, side / 2f)
         }
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         val photo = picture.photo

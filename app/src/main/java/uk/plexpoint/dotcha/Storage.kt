@@ -64,9 +64,28 @@ data class RecoveryEvent(val time: Long, val source: String, val outcome: String
 class Storage(context: Context) {
     val journal = DiskJournal(AtomicFile(File(context.noBackupFilesDir, "pending-calls.json")))
     private val prefs: SharedPreferences = context.getSharedPreferences("dotcha", Context.MODE_PRIVATE)
+    private fun remoteEnabled(): Boolean {
+        val enabled = prefs.getBoolean("remote", true)
+        if (prefs.contains("remoteChoiceV2")) return enabled
+        // Through 1.0.7, an automatic headset pause could write exactly the
+        // same Off record as the switch. Restore the default once for previously
+        // ready, unlimited automatic standby. Never recreate a camera grant.
+        val restore = !enabled && prefs.getBoolean("continuous", true) &&
+            prefs.getBoolean("autoConnect", true) && prefs.getInt("minutes", 0) == 0 &&
+            selection != null && standbyUntil == 0L && knownPair == null && autoGrant == null &&
+            events.firstOrNull { it.source != "Shortcut" }?.outcome == "Turned off manually" &&
+            events.any { it.outcome == "Glasses reconnected" }
+        prefs.edit {
+            putBoolean("remoteChoiceV2", true)
+            if (restore) putBoolean("remote", true)
+        }
+        if (restore) events = listOf(RecoveryEvent(System.currentTimeMillis(), "App", "Automatic standby restored")) + events
+        return enabled || restore
+    }
+
     fun readOptions() = with(prefs) {
         Options(
-            remote = getBoolean("remote", true), continuous = getBoolean("continuous", true),
+            remote = remoteEnabled(), continuous = getBoolean("continuous", true),
             minutes = getInt("minutes", 0), quick = getBoolean("quick", false),
             keep = getBoolean("keep", false), prepare = getBoolean("prepare", false),
             button = getBoolean("button", false),
@@ -83,6 +102,7 @@ class Storage(context: Context) {
     }
     fun writeOptions(o: Options) {
         prefs.edit {
+            putBoolean("remoteChoiceV2", true)
             putBoolean("remote", o.remote).putBoolean("continuous", o.continuous)
             .putInt("minutes", o.minutes).putBoolean("quick", o.quick).putBoolean("keep", o.keep)
             .putBoolean("prepare", o.prepare).putBoolean("button", o.button)
