@@ -1558,5 +1558,113 @@
     "ko": "GitHub 요청이 많아요. 나중에 다시 시도하세요.",
     "ja": "GitHub が混み合っています。しばらくしてからもう一度お試しください。",
     "zh-Hans": "GitHub 暂时繁忙。请稍后重试。"
+  },
+  "Call sounds": {
+    "es": "Sonidos de llamada",
+    "ko": "통화 효과음",
+    "ja": "通話音",
+    "zh-Hans": "通话提示音"
+  },
+  "Call connected": {
+    "es": "Llamada conectada",
+    "ko": "통화 연결됨",
+    "ja": "通話を開始",
+    "zh-Hans": "通话已接通"
+  },
+  "Call ended": {
+    "es": "Llamada finalizada",
+    "ko": "통화 종료됨",
+    "ja": "通話を終了",
+    "zh-Hans": "通话已结束"
+  },
+  "Soft pulse while the call connects": {
+    "es": "Un pulso suave mientras se conecta la llamada",
+    "ko": "통화 연결 중 부드러운 신호음이 반복됩니다",
+    "ja": "接続中にやさしい音が繰り返し鳴ります",
+    "zh-Hans": "连接时轻柔的提示音会重复响起"
+  },
+  "Two rising tones": {
+    "es": "Dos tonos ascendentes",
+    "ko": "점점 높아지는 두 번의 신호음",
+    "ja": "音程が上がる2つの音",
+    "zh-Hans": "两声上扬的提示音"
+  },
+  "Two falling tones, also when you cancel": {
+    "es": "Dos tonos descendentes, también al cancelar",
+    "ko": "통화를 취소할 때도 낮아지는 신호음이 두 번 울립니다",
+    "ja": "音程が下がる2つの音。キャンセル時にも鳴ります",
+    "zh-Hans": "两声下降的提示音，取消通话时也会响起"
+  },
+  "Preview sounds": {
+    "es": "Probar sonidos",
+    "ko": "효과음 미리 듣기",
+    "ja": "音を試す",
+    "zh-Hans": "试听提示音"
+  },
+  "Sounds": {
+    "es": "Sonidos",
+    "ko": "소리",
+    "ja": "サウンド",
+    "zh-Hans": "声音"
+  },
+  "Sound effect volume": {
+    "es": "Volumen de los efectos",
+    "ko": "효과음 음량",
+    "ja": "効果音の音量",
+    "zh-Hans": "提示音音量"
+  },
+  "A soft pulse repeats while connecting. Two tones rise when connected and fall when the call ends.": {
+    "es": "Un pulso suave se repite al conectar. Dos tonos suben al iniciar la llamada y bajan al finalizar.",
+    "ko": "연결 중에는 부드러운 신호음이 반복됩니다. 통화가 연결되면 두 음이 올라가고 종료되면 내려갑니다.",
+    "ja": "接続中はやさしい音が繰り返し鳴ります。接続時は上がる音、終了時は下がる音が2回鳴ります。",
+    "zh-Hans": "连接时会重复轻柔的提示音。接通时响起两声上扬音，结束时响起两声下降音。"
+  },
+  "This controls Dotcha’s sound effects. Voice volume stays the same.": {
+    "es": "Controla los efectos de sonido de Dotcha. El volumen de la voz no cambia.",
+    "ko": "Dotcha의 효과음만 조절합니다. 통화 음량은 그대로 유지됩니다.",
+    "ja": "Dotchaの効果音を調整します。通話の音量は変わりません。",
+    "zh-Hans": "此设置只控制 Dotcha 的提示音，不影响通话音量。"
+  },
+  "Show tips and examples": {
+    "es": "Mostrar consejos y ejemplos",
+    "ko": "도움말 및 예시 표시",
+    "ja": "ヒントと例を表示",
+    "zh-Hans": "显示提示和示例"
+  },
+  "Show extra help on the call screen, including things you can say.": {
+    "es": "Muestra ayuda adicional y ejemplos de lo que puedes decir en la pantalla de llamada.",
+    "ko": "통화 화면에 음성 명령 예시와 추가 도움말을 표시합니다.",
+    "ja": "通話画面に話しかけ方の例などの説明を表示します。",
+    "zh-Hans": "在通话界面显示额外帮助和语音指令示例。"
+  },
+  "Video resolution": {
+    "es": "Resolución de vídeo",
+    "ko": "동영상 해상도",
+    "ja": "動画の解像度",
+    "zh-Hans": "视频分辨率"
+  },
+  "Frame rate": {
+    "es": "Fotogramas por segundo",
+    "ko": "프레임 속도",
+    "ja": "フレームレート",
+    "zh-Hans": "帧率"
+  },
+  "Full": {
+    "es": "Máxima",
+    "ko": "최대",
+    "ja": "最大",
+    "zh-Hans": "最高"
+  },
+  "Quick": {
+    "es": "Rápida",
+    "ko": "빠르게",
+    "ja": "クイック",
+    "zh-Hans": "快拍"
+  },
+  "Meta’s live video supports up to 720p at 30 fps.": {
+    "es": "El vídeo en directo de Meta admite hasta 720p a 30 fps.",
+    "ko": "Meta의 실시간 영상은 최대 720p, 30fps까지 지원합니다.",
+    "ja": "Metaのライブ映像は最大720p、30 fpsに対応しています。",
+    "zh-Hans": "Meta 的实时视频最高支持 720p、30 帧/秒。"
   }
 }

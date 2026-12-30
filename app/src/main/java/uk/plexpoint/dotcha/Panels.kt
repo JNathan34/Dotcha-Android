@@ -6,12 +6,21 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.dismiss
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.window.Dialog as ComposeDialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -55,66 +64,77 @@ fun ValueRow(label: String, value: String, strong: Boolean = false) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** A stationary surface with one scroll owner. Nothing at the end of a fling
+ * can drag the window, stretch its contents or change its bottom inset. */
 @Composable
 fun Panel(m: Dotcha, sheet: Sheet) {
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val fixed = sheet == Sheet.Settings || sheet == Sheet.Picture
-    ModalBottomSheet(onDismissRequest = { if (sheet == Sheet.Picture) m.back() else m.sheet = null }, sheetState = state, containerColor = colors.paper,
-        sheetGesturesEnabled = !fixed,
-        contentColor = colors.ink, dragHandle = null, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
-        if (sheet == Sheet.Picture) {
-            PictureEditor(m)
-            return@ModalBottomSheet
-        }
-        val title = when (sheet) {
-            Sheet.Picture -> "Dot picture"
-            Sheet.Settings -> "Settings"
-            Sheet.Connection -> "Connection details"
-            Sheet.Stats -> "Speed and battery"
-            Sheet.Recovery -> "Remote recovery history"
-            Sheet.Guide -> "Auto-connect glasses"
-            Sheet.Tones -> "Tone guide"
-            Sheet.Calls -> "Recent calls"
-            Sheet.Output -> "Bluetooth call audio"
-            Sheet.Updates -> "App updates"
-        }
-        Column(Modifier.fillMaxWidth().fillMaxHeight(.94f).padding(horizontal = 18.dp).navigationBarsPadding()
-            .testTag("sheet" + sheet.name), horizontalAlignment = Alignment.CenterHorizontally) {
-            // Keep one scroll owner for the list. The sheet must not consume a
-            // second fling or stretch the viewport when the last row is reached.
-            val header = if (!fixed) Modifier else Modifier.pointerInput(sheet) {
-                var travel = 0f
-                detectVerticalDragGestures(onDragStart = { travel = 0f }, onDragEnd = {
-                    if (travel > 64.dp.toPx()) m.sheet = null
-                }) { _, delta -> travel = (travel + delta).coerceAtLeast(0f) }
-            }
-            Column(header.fillMaxWidth().testTag("sheetHeader"), horizontalAlignment = Alignment.CenterHorizontally) {
-                Spacer(Modifier.height(9.dp))
-                Box(Modifier.size(38.dp, 5.dp).background(colors.separator, RoundedCornerShape(10.dp)))
-                TopBar(tr(title), m::back) {
-                    TextAction(tr("Done")) { m.sheet = null }
+    val title = tr(when (sheet) {
+        Sheet.Picture -> "Dot picture"
+        Sheet.Settings -> "Settings"
+        Sheet.Connection -> "Connection details"
+        Sheet.Stats -> "Speed and battery"
+        Sheet.Recovery -> "Remote recovery history"
+        Sheet.Guide -> "Auto-connect glasses"
+        Sheet.Tones -> "Preview sounds"
+        Sheet.Calls -> "Recent calls"
+        Sheet.Output -> "Bluetooth call audio"
+        Sheet.Updates -> "App updates"
+    })
+    val pages = rememberSaveableStateHolder()
+    val dismissPanel = { if (sheet == Sheet.Picture) m.back() else m.sheet = null }
+    ComposeDialog(onDismissRequest = m::back,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect { window?.setDimAmount(0f) }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+            Spacer(Modifier.matchParentSize().background(Color.Black.copy(alpha = .34f))
+                .clickable(interactionSource = null, indication = null,
+                onClick = dismissPanel).clearAndSetSemantics { })
+            Surface(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                .widthIn(max = 640.dp).fillMaxWidth().fillMaxHeight(.96f)
+                .semantics { paneTitle = title; dismiss { dismissPanel(); true } },
+                color = colors.paper, contentColor = colors.ink,
+                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
+                if (sheet == Sheet.Picture) {
+                    PictureEditor(m)
+                    return@Surface
                 }
-                Spacer(Modifier.height(10.dp))
-            }
-            key(sheet) {
-                val scroll = rememberScrollState()
-                val body = Modifier.fillMaxWidth().weight(1f).testTag("sheetScroll")
-                Column(if (fixed) body.verticalScroll(scroll, overscrollEffect = null) else body.verticalScroll(scroll),
-                    verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                    when (sheet) {
-                        Sheet.Picture -> Unit
-                        Sheet.Settings -> SettingsPanel(m)
-                        Sheet.Connection -> ConnectionPanel(m)
-                        Sheet.Stats -> StatsPanel(m)
-                        Sheet.Recovery -> RecoveryPanel(m)
-                        Sheet.Guide -> GuidePanel(m)
-                        Sheet.Tones -> TonePanel(m)
-                        Sheet.Calls -> CallHistory(m)
-                        Sheet.Output -> OutputPanel(m)
-                        Sheet.Updates -> UpdatesPanel(m)
+                Column(Modifier.fillMaxSize().padding(horizontal = 18.dp).navigationBarsPadding()
+                    .testTag("sheet" + sheet.name), horizontalAlignment = Alignment.CenterHorizontally) {
+                    // Swiping the header is deliberate. The body can only scroll.
+                    val header = Modifier.pointerInput(sheet) {
+                        var travel = 0f
+                        detectVerticalDragGestures(onDragStart = { travel = 0f }, onDragEnd = {
+                            if (travel > 64.dp.toPx()) dismissPanel()
+                        }) { _, delta -> travel = (travel + delta).coerceAtLeast(0f) }
                     }
-                    Spacer(Modifier.height(20.dp))
+                    Column(header.fillMaxWidth().testTag("sheetHeader"), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Spacer(Modifier.height(9.dp))
+                        Box(Modifier.size(38.dp, 5.dp).background(colors.separator, RoundedCornerShape(10.dp)))
+                        TopBar(title, m::back) {
+                            TextAction(tr("Done")) { m.sheet = null }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                    }
+                    pages.SaveableStateProvider(sheet.name) {
+                        Column(Modifier.fillMaxWidth().weight(1f).testTag("sheetScroll")
+                            .verticalScroll(rememberScrollState(), overscrollEffect = null),
+                            verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                            when (sheet) {
+                                Sheet.Picture -> Unit
+                                Sheet.Settings -> SettingsPanel(m)
+                                Sheet.Connection -> ConnectionPanel(m)
+                                Sheet.Stats -> StatsPanel(m)
+                                Sheet.Recovery -> RecoveryPanel(m)
+                                Sheet.Guide -> GuidePanel(m)
+                                Sheet.Tones -> TonePanel(m)
+                                Sheet.Calls -> CallHistory(m)
+                                Sheet.Output -> OutputPanel(m)
+                                Sheet.Updates -> UpdatesPanel(m)
+                            }
+                            Spacer(Modifier.fillMaxWidth().height(12.dp).testTag("sheetEnd"))
+                        }
+                    }
                 }
             }
         }
@@ -185,8 +205,6 @@ private fun SettingsPanel(m: Dotcha) {
         " " + tr("Hide the standby notification in Android settings. Call controls stay separate.")) {
         DurationPicker(m)
         DividerLine()
-        ToggleLine(tr("Quieter standby tone"), o.quiet) { m.edit(o.copy(quiet = it)) }
-        DividerLine()
         var shown by remember { mutableStateOf(CallChannels.visible(m.app)) }
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { shown = CallChannels.visible(m.app) }
         RowAction(tr("Standby notification"), Modifier.testTag("standbyNotifications"), Symbol.External,
@@ -205,23 +223,34 @@ private fun SettingsPanel(m: Dotcha) {
         }
     }
     if (m.page == Page.Home) {
-        Section(tr("Camera"), tr("Full resolution pauses the preview for a sharper photo. Quick shot keeps it running.")) {
+        Section(tr("Camera"), tr("Full resolution pauses the preview for a sharper photo. Quick shot keeps it running.") +
+            "\n" + tr("Meta’s live video supports up to 720p at 30 fps.")) {
             QualityControls(m)
         }
     }
-    Section(tr("Hands-free"), tr("Only affects tones played by %@. Capture indicators and call volume are unchanged.", "Dotcha")) {
+    Section(tr("Sounds"), tr("This controls Dotcha’s sound effects. Voice volume stays the same.")) {
+        ToggleLine(tr("Call sounds"), o.callSounds, Modifier.testTag("callSounds"), Symbol.Wave,
+            subtitle = tr("A soft pulse repeats while connecting. Two tones rise when connected and fall when the call ends.")) {
+            m.edit(o.copy(callSounds = it))
+        }
+        DividerLine()
+        ToggleLine(tr("Quieter standby tone"), o.quiet, Modifier.testTag("quietStandby")) { m.edit(o.copy(quiet = it)) }
+        DividerLine()
+        Label(tr("Sound effect volume"), size = 16, weight = FontWeight.Medium, modifier = Modifier.padding(vertical = 12.dp))
+        Segment(listOf("Low", "Normal", "High").map { tr(it) }, o.volume, Modifier.testTag("effectVolume")) {
+            m.edit(o.copy(volume = it))
+        }
+        Spacer(Modifier.height(12.dp))
+        DividerLine()
+        RowAction(tr("Preview sounds"), Modifier.testTag("previewSounds"), Symbol.Play) { m.sheet = Sheet.Tones }
+    }
+    Section(tr("Hands-free")) {
         CaptureSettings(m)
-        DividerLine()
-        Label(tr("In-call tones"), size = 16, weight = FontWeight.Medium, modifier = Modifier.padding(vertical = 12.dp))
-        Segment(listOf("Low", "Normal", "High").map { tr(it) }, o.volume) { m.edit(o.copy(volume = it)) }
-        Spacer(Modifier.height(6.dp))
-        DividerLine()
-        ToggleLine(tr("Short hints"), o.hints, Modifier.testTag("shortHints"),
-            subtitle = tr("Hide extra tips and voice examples. This won’t change commands or replies.")) { m.edit(o.copy(hints = it)) }
-        DividerLine()
-        RowAction(tr("Tone guide"), symbol = Symbol.Wave) { m.sheet = Sheet.Tones }
     }
     Section("Dotcha", tr("%@ is an unofficial app that connects to ChatGPT.", "Dotcha")) {
+        ToggleLine(tr("Show tips and examples"), !o.hints, Modifier.testTag("showTips"),
+            subtitle = tr("Show extra help on the call screen, including things you can say.")) { m.edit(o.copy(hints = !it)) }
+        DividerLine()
         if (!BuildConfig.DEBUG) {
             val updates = m.app.updates
             RowAction(tr("App updates"), Modifier.testTag("updates"), Symbol.Retry,
@@ -382,16 +411,26 @@ private fun RecoveryPanel(m: Dotcha) {
 
 @Composable
 private fun TonePanel(m: Dotcha) {
-    Section(tr("Tone guide"), tr("Only affects tones played by %@. Capture indicators and call volume are unchanged.", "Dotcha")) {
-        Cue.entries.forEachIndexed { i, cue ->
-            if (i > 0) DividerLine()
-            Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { m.audio.cue(cue, m.options, preview = true) }
-                .padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Label(tr(cue.title), size = 16, weight = FontWeight.Medium)
-                    Note(tr(cue.pattern))
+    DisposableEffect(m) { onDispose { m.audio.stopPreview() } }
+    val groups = listOf(
+        "Call sounds" to listOf(Cue.Connecting, Cue.Connected, Cue.Ended),
+        "Glasses remote" to listOf(Cue.Remote),
+        "Hands-free" to listOf(Cue.Ready, Cue.Confirm, Cue.Capture, Cue.Sent, Cue.Stop)
+    )
+    groups.forEach { (name, sounds) ->
+        Section(tr(name)) {
+            sounds.forEachIndexed { i, cue ->
+                if (i > 0) DividerLine()
+                Row(Modifier.fillMaxWidth().testTag("sound" + cue.name)
+                    .clickable(role = Role.Button) { m.audio.preview(cue, m.options) }
+                    .heightIn(min = 52.dp).padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Label(tr(cue.title), size = 16, weight = FontWeight.Medium)
+                        Note(tr(cue.pattern))
+                    }
+                    Glyph(Symbol.Play, size = 18.dp)
                 }
-                Glyph(Symbol.Play, size = 20.dp)
             }
         }
     }

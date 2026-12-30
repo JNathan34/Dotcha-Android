@@ -5,21 +5,59 @@ import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
 import android.media.AudioManager
-import android.media.MediaPlayer
+import android.media.SoundPool
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 
-enum class Cue(val resource: Int, val title: String, val pattern: String) {
-    Remote(R.raw.remoteready, "Remote standby", "Long then short"),
-    Ready(R.raw.handsfreeready, "Hands-free ready", "Three short tones"),
-    Confirm(R.raw.confirmphoto, "Awaiting photo confirmation", "Rising then falling"),
-    Capture(R.raw.capture, "Capture requested", "Once"),
-    Sent(R.raw.sent, "Message accepted", "Twice"),
-    Stop(R.raw.stopped, "Hands-free stopped", "Long low tone")
+enum class Cue(val resource: Int, val title: String, val pattern: String, val durationMs: Long) {
+    Connecting(R.raw.call_pulse, "Connecting", "Soft pulse while the call connects", 184),
+    Connected(R.raw.call_connected, "Call connected", "Two rising tones", 230),
+    Ended(R.raw.call_ended, "Call ended", "Two falling tones, also when you cancel", 204),
+    Remote(R.raw.remoteready, "Remote standby", "Long then short", 590),
+    Ready(R.raw.handsfreeready, "Hands-free ready", "Three short tones", 335),
+    Confirm(R.raw.confirmphoto, "Awaiting photo confirmation", "Rising then falling", 490),
+    Capture(R.raw.capture, "Capture requested", "Once", 85),
+    Sent(R.raw.sent, "Message accepted", "Twice", 190),
+    Stop(R.raw.stopped, "Hands-free stopped", "Long low tone", 270);
+
+    fun gain(options: Options) = if (this == Remote && options.quiet) .12f else options.gain
+}
+
+/**
+ * SoundPool decodes ahead of the gesture. Media and communication use different
+ * Android routes and volume streams, so each has its own application-lifetime pool.
+ * Readiness is passive: a load callback must never play an obsolete cue.
+ */
+internal class CuePool(app: Context, attributes: AudioAttributes) {
+    private val pool = SoundPool.Builder().setAudioAttributes(attributes).setMaxStreams(1).build()
+    private val loaded = mutableSetOf<Int>()
+    private val samples: Map<Cue, Int>
+    private var stream = 0
+
+    init {
+        pool.setOnLoadCompleteListener { _, id, status -> if (status == 0) loaded.add(id) }
+        samples = Cue.entries.associateWith { pool.load(app, it.resource, 1) }
+    }
+
+    fun play(cue: Cue, gain: Float): Boolean {
+        val id = samples.getValue(cue)
+        if (id !in loaded) return false
+        stop()
+        stream = pool.play(id, gain, gain, 1, 0, 1f)
+        return stream != 0
+    }
+
+    fun stop() {
+        if (stream != 0) runCatching { pool.stop(stream) }
+        stream = 0
+    }
 }
 
 fun namesMatch(a: String, b: String): Boolean {
@@ -29,14 +67,18 @@ fun namesMatch(a: String, b: String): Boolean {
     return first.length >= 3 && first == second
 }
 
-class AudioRoutes(private val app: Context, private val interrupted: () -> Unit) {
+class AudioRoutes(private val app: Context, private val scope: CoroutineScope, private val interrupted: () -> Unit) {
     private val manager = app.getSystemService(AudioManager::class.java)
     private val media = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
         .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
     private val voice = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
     private var active = false
-    private var player: MediaPlayer? = null
+    private val mediaCues = runCatching { CuePool(app, media) }.getOrNull()
+    private val voiceCues = runCatching { CuePool(app, voice) }.getOrNull()
+    private var previewJob: Job? = null
+    private var previewing = false
+    private val sounds = CallSounds(scope, ::silence, ::releaseRoute)
     private var cueUntil = 0L
     private var previousMode = AudioManager.MODE_NORMAL
     private var focus: AudioFocusRequest? = null
@@ -91,15 +133,22 @@ class AudioRoutes(private val app: Context, private val interrupted: () -> Unit)
         lateinit var request: AudioFocusRequest
         request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
             .setAudioAttributes(voice).setAcceptsDelayedFocusGain(false)
-            .setOnAudioFocusChangeListener { if (focus === request && it < 0) interrupted() }.build()
-        if (manager.requestAudioFocus(request) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
+            .setOnAudioFocusChangeListener {
+                if (focus === request && it < 0) {
+                    sounds.cancelPlayback()
+                    interrupted()
+                    releaseRoute()
+                }
+            }.build()
+        if (manager.requestAudioFocus(request) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+            sounds.reset()
             throw Failure("Another app started using audio.")
+        }
         focus = request
         active = true
-        silence()
+        val mediaOutput = mediaRoute()
         previousMode = manager.mode
         manager.mode = AudioManager.MODE_IN_COMMUNICATION
-        val mediaOutput = mediaRoute()
         fun candidate() = available().firstOrNull {
             val current = route(it)
             val paired = binding(device, current, known)
@@ -109,6 +158,7 @@ class AudioRoutes(private val app: Context, private val interrupted: () -> Unit)
                     namesMatch(current.name, mediaOutput.name))))
         }
         val output = candidate()
+        if (required != null || output != null) sounds.switchingToBluetoothCall()
         var selected = output?.takeIf { manager.setCommunicationDevice(it) }?.id
         if (output == null && required == null) available().firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
             ?.let { manager.setCommunicationDevice(it) }
@@ -138,44 +188,72 @@ class AudioRoutes(private val app: Context, private val interrupted: () -> Unit)
         return runCatching { manager.setCommunicationDevice(info) }.getOrDefault(false)
     }
 
-    fun cue(cue: Cue, options: Options, preview: Boolean = false) {
-        if (!preview && (if (cue == Cue.Remote) mediaRoute()?.bluetooth != true else route?.bluetooth != true)) return
+    /** Start immediately on the existing media route. Once SCO is active only
+     * play on the selected call route. Never fall back to the phone for a
+     * glasses gesture, including during the end-of-call profile switch. */
+    fun startSounds(device: GlassesInfo, required: Binding?, options: Options) {
+        sounds.start(if (!options.callSounds) null else { cue ->
+            runCatching {
+                val useVoice = active
+                if (required != null) {
+                    val output = if (useVoice) manager.communicationDevice?.let(::route) else mediaRoute()
+                    if (binding(device, output, required.key) != required) return@runCatching false
+                }
+                play(cue, options, useVoice)
+            }.getOrDefault(false)
+        })
+    }
+
+    fun connected() = sounds.connected()
+    fun reconnecting() = sounds.connecting()
+    fun end() = sounds.end()
+
+    private fun play(cue: Cue, options: Options, useVoice: Boolean): Boolean {
+        val pool = (if (useVoice) voiceCues else mediaCues) ?: return false
+        if (runCatching { pool.play(cue, cue.gain(options)) }.getOrDefault(false)) {
+            if (useVoice) mediaCues?.stop() else voiceCues?.stop()
+            if (!useVoice) cueUntil = nowMs() + cue.durationMs + 350L
+            return true
+        }
+        return false
+    }
+
+    fun cue(cue: Cue, options: Options) {
+        if (cue == Cue.Remote) {
+            if (active || !sounds.canPlayStandby || mediaRoute() == null) return
+        } else if (!active || route?.bluetooth != true) return
+        stopPreview()
+        play(cue, options, active)
+    }
+
+    fun preview(cue: Cue, options: Options) {
         silence()
-        val gain = if (cue == Cue.Remote && options.quiet) .12f else options.gain
-        val sound = MediaPlayer()
-        try {
-            sound.setAudioAttributes(if (active) voice else media)
-            app.resources.openRawResourceFd(cue.resource).use {
-                sound.setDataSource(it.fileDescriptor, it.startOffset, it.length)
+        previewing = true
+        previewJob = scope.launch {
+            // Let someone hear the spacing without starting a real call.
+            repeat(if (cue == Cue.Connecting) 2 else 1) { index ->
+                if (index > 0) delay(CallSounds.INTERVAL)
+                val until = nowMs() + 300L
+                while (nowMs() < until && !play(cue, options, active)) delay(40)
             }
-            sound.setVolume(gain, gain)
-            sound.setOnCompletionListener {
-                if (player === it) { player = null; it.release() }
-            }
-            sound.setOnErrorListener { p, _, _ ->
-                if (player === p) { player = null; p.release() }
-                true
-            }
-            sound.prepare()
-            cueUntil = nowMs() + sound.duration + 650L
-            player = sound
-            sound.start()
-        } catch (_: Exception) {
-            player = null
-            sound.release()
         }
     }
 
-    fun silence() {
-        val old = player
-        player = null
-        old?.release()
+    fun stopPreview() {
+        if (previewing) silence()
     }
 
-    fun end() {
+    fun silence() {
+        previewing = false
+        previewJob?.cancel()
+        previewJob = null
+        mediaCues?.stop()
+        voiceCues?.stop()
+    }
+
+    private fun releaseRoute() {
         if (!active) return
         active = false
-        silence()
         runCatching { manager.clearCommunicationDevice() }
         runCatching { manager.mode = if (previousMode == AudioManager.MODE_IN_COMMUNICATION) AudioManager.MODE_NORMAL else previousMode }
         val previous = focus

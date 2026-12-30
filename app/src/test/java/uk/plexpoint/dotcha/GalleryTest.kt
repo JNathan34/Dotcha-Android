@@ -149,7 +149,8 @@ class GalleryTest {
         assertTrue(defaults.quick)
         assertFalse(defaults.autoConnect)
         assertEquals(VideoSize.High, defaults.videoSize)
-        assertEquals(24, defaults.frameRate)
+        assertEquals(30, defaults.frameRate)
+        assertTrue(defaults.callSounds)
         assertEquals(StillSize.Full, defaults.still)
         for (video in VideoSize.entries) for (size in StillSize.entries) for (fps in listOf(15, 24, 30)) {
             val next = defaults.copy(videoSize = video, frameRate = fps, still = size, sound = false)

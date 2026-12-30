@@ -83,7 +83,7 @@ class Dotcha(val app: DotchaApp) {
 
     val browser: DotBrowser = DotBrowser(app) { pageLost() }
     val metrics = Metrics(app)
-    val audio: AudioRoutes = AudioRoutes(app) { scope.launch { call.end("Call ended because another app is using audio.") } }
+    val audio: AudioRoutes = AudioRoutes(app, scope) { scope.launch { call.end("Call ended because another app is using audio.") } }
     val glasses: MetaGlasses = MetaGlasses(app, scope, { glassesChanged() }, ::report, ::registrationFailed)
     var registrationIssue by mutableStateOf<String?>(null)
         private set
@@ -180,6 +180,7 @@ class Dotcha(val app: DotchaApp) {
     }
 
     fun background() {
+        audio.stopPreview()
         visible = false
         resumeJob?.cancel()
         vision.background()

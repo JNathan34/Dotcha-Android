@@ -48,7 +48,7 @@ fun OptionsScreen(m: Dotcha) {
     val needsLogin = m.browser.needsLogin
     Column(Modifier.fillMaxSize().testTag("options"), verticalArrangement = Arrangement.spacedBy(13.dp)) {
         TopBar(tr("Call with %@", dot.name), { m.page = Page.Home }) { AccountMenu(m) }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).fillMaxWidth(),
+        Column(Modifier.weight(1f).testTag("optionsScroll").verticalScroll(rememberScrollState()).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically) {
@@ -194,8 +194,10 @@ fun CallScreen(m: Dotcha) {
             if (editing) IconTap(Symbol.Check, tr("Finish editing question")) { focus.clearFocus() }
         }
         val scroll = rememberScrollState()
-        LaunchedEffect(vision.phase) { scroll.scrollTo(0) }
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
+        LaunchedEffect(vision.phase) {
+            if (vision.phase == PhotoPhase.Review || vision.phase == PhotoPhase.Confirm) scroll.scrollTo(0)
+        }
+        Column(Modifier.weight(1f).fillMaxWidth().testTag("callScroll").verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(if (compact) 2.dp else 14.dp))
             Portrait(m, compact)
             if (!editing) {

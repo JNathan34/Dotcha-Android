@@ -68,6 +68,8 @@ class MetaCamera(
         private set
     var frameSize by mutableStateOf<Pair<Int, Int>?>(null)
         private set
+    var receivedFps by mutableStateOf<Int?>(null)
+        private set
     var progress by mutableFloatStateOf(0f)
         private set
     var shutter by mutableStateOf(Shutter.Off)
@@ -132,6 +134,7 @@ class MetaCamera(
                         DeviceSessionState.PAUSED -> {
                             onPause()
                             if (shutter != Shutter.Off) shutter = Shutter.Paused
+                            receivedFps = null
                             if (camera != null) phase = CameraPhase.Paused
                             waiting?.completeExceptionally(Failure("Connection paused. Put on the glasses and reconnect."))
                         }
@@ -229,6 +232,7 @@ class MetaCamera(
                                 StreamState.STARTING, StreamState.STARTED, StreamState.STREAMING -> began = true
                                 StreamState.PAUSED -> {
                                     onPause()
+                                    receivedFps = null
                                     phase = CameraPhase.Paused
                                     if (inputs != null) shutter = Shutter.Paused
                                 }
@@ -237,36 +241,50 @@ class MetaCamera(
                             }
                         }
                     }
-                    scope.launch(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) {
-                        var lastPreview = 0L
+                    fun running() = camera === cam && live.state.value == DeviceSessionState.STARTED &&
+                        stream.state.value != StreamState.PAUSED
+
+                    fun show(bitmap: Bitmap?, fps: Int?) {
+                        if (!running()) return
+                        if (bitmap != null) {
+                            if (frameSize?.first != bitmap.width || frameSize?.second != bitmap.height)
+                                frameSize = bitmap.width to bitmap.height
+                            receivedFps = fps
+                            frame = bitmap
+                        }
+                        if (!ready.isCompleted) {
+                            firstFrameAt = nowMs()
+                            ready.complete(Unit)
+                        }
+                        if (phase == CameraPhase.Paused) {
+                            phase = CameraPhase.Ready
+                            if (inputs?.state?.value == InputsState.ACTIVE) shutter = Shutter.Ready
+                        }
+                    }
+
+                    val preview = if (display) PreviewFrames() else null
+                    if (preview != null) scope.launch(Dispatchers.Default) {
                         val buffers = Imaging.PreviewBuffers()
+                        for (sample in preview.frames) {
+                            val fps = sample.fps
+                            val bitmap = try {
+                                Imaging.fullPreview(sample.data, sample.width, sample.height, buffers)
+                            } finally { preview.recycle(sample) }
+                            withContext(Dispatchers.Main.immediate) { show(bitmap, fps) }
+                        }
+                    }
+                    scope.launch(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) {
                         stream.videoStream.collect { video ->
-                            if (camera !== cam || live.state.value != DeviceSessionState.STARTED ||
-                                stream.state.value == StreamState.PAUSED || video.isCodecConfig || video.isCompressed) return@collect
-                            if (display) {
+                            if (!running() || video.isCodecConfig || video.isCompressed) return@collect
+                            if (preview != null) {
+                                // Recording gets first access to every incoming frame. Rendering
+                                // and UI work may skip a stale preview but never stall this stream.
+                                val arrived = nowMs()
                                 onVideo(video.buffer, video.width, video.height)
-                                val time = nowMs()
-                                if (time - lastPreview < 50L) return@collect
-                                lastPreview = time
-                            }
-                            val bitmap = if (display) Imaging.preview(video.buffer, video.width, video.height, 896, buffers)
-                                ?: return@collect else null
-                            withContext(Dispatchers.Main.immediate) {
-                                if (camera !== cam || live.state.value != DeviceSessionState.STARTED ||
-                                    stream.state.value == StreamState.PAUSED) return@withContext
-                                if (bitmap != null) {
-                                    if (frameSize?.first != video.width || frameSize?.second != video.height)
-                                        frameSize = video.width to video.height
-                                    frame = bitmap
-                                }
-                                if (!ready.isCompleted) {
-                                    firstFrameAt = nowMs()
-                                    ready.complete(Unit)
-                                }
-                                if (phase == CameraPhase.Paused) {
-                                    phase = CameraPhase.Ready
-                                    if (inputs?.state?.value == InputsState.ACTIVE) shutter = Shutter.Ready
-                                }
+                                preview.offer(video.buffer, video.width, video.height, arrived)
+                            } else {
+                                // No image copies, FPS sampling or recording for hands-free standby.
+                                withContext(Dispatchers.Main.immediate) { show(null, null) }
                             }
                         }
                     }
@@ -418,6 +436,7 @@ class MetaCamera(
         prepared = false
         frame = null
         frameSize = null
+        receivedFps = null
         first?.completeExceptionally(Failure("Preview stopped. Reconnect the camera."))
         waiting?.completeExceptionally(Failure("Capture canceled."))
         first = null

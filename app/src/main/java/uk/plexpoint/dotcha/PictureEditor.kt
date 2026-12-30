@@ -162,7 +162,7 @@ internal fun PictureEditor(m: Dotcha) {
         pet != null -> pet.name
         else -> tr(draft.shape.title)
     }
-    Column(Modifier.fillMaxWidth().fillMaxHeight(.96f).navigationBarsPadding()
+    Column(Modifier.fillMaxSize().navigationBarsPadding()
         .padding(horizontal = 18.dp).testTag("pictureEditor"), horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.height(8.dp))
         TopBar(tr("Dot picture"), { if (!pictures.busy) m.back() }) {

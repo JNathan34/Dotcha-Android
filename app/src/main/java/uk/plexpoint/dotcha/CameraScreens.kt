@@ -20,65 +20,123 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 private fun QualityMenu(label: String, value: String, icon: Symbol, tag: String, modifier: Modifier,
-                        enabled: Boolean, choices: @Composable (close: () -> Unit) -> Unit) {
+                        enabled: Boolean, compact: Boolean, choices: @Composable (close: () -> Unit) -> Unit) {
     var menu by remember { mutableStateOf(false) }
     Box(modifier) {
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
+        val select = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
             .background(colors.panel).testTag(tag).clickable(enabled, role = Role.Button) { menu = true }
-            .heightIn(min = 52.dp)
-            .padding(horizontal = 11.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Glyph(icon, size = 19.dp)
-            Column(Modifier.weight(1f)) {
-                Note(label, size = 12)
-                Label(value, size = 14, weight = FontWeight.SemiBold)
+        if (compact) {
+            Column(select.heightIn(min = 54.dp).padding(horizontal = 4.dp, vertical = 7.dp),
+                verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                Note(label, size = 12, center = true)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Label(value, size = 15, center = true, weight = FontWeight.SemiBold, modifier = Modifier.weight(1f, false))
+                    Glyph(Symbol.Down, size = 12.dp, tint = colors.detail)
+                }
             }
-            Glyph(Symbol.Down, size = 14.dp, tint = colors.detail)
+        } else {
+            BoxWithConstraints(select.heightIn(min = 56.dp)) {
+                val stack = largeText || maxWidth < 285.dp || label.length + value.length > 28
+                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(Modifier.width(24.dp), contentAlignment = Alignment.Center) { Glyph(icon, size = 21.dp) }
+                    if (stack) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Label(label, size = 16, weight = FontWeight.Medium)
+                            Note(value, size = 15)
+                        }
+                    } else {
+                        Label(label, Modifier.weight(1f), size = 16, weight = FontWeight.Medium)
+                        Note(value, size = 15)
+                    }
+                    Glyph(Symbol.Down, size = 14.dp, tint = colors.detail)
+                }
+            }
         }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) { choices { menu = false } }
+        DropdownMenu(expanded = menu && enabled, onDismissRequest = { menu = false }) { choices { menu = false } }
     }
 }
 
 @Composable
-internal fun QualityControls(m: Dotcha, vertical: Boolean = false) {
+private fun QualityChoice(text: String, chosen: Boolean, detail: String = "", onClick: () -> Unit) {
+    DropdownMenuItem(
+        modifier = Modifier.semantics { selected = chosen },
+        text = {
+            Column(Modifier.padding(vertical = 6.dp)) {
+                Label(text, size = 16, weight = if (chosen) FontWeight.SemiBold else FontWeight.Normal)
+                if (detail.isNotEmpty()) Note(detail)
+            }
+        },
+        trailingIcon = { if (chosen) Glyph(Symbol.Check, size = 18.dp) },
+        onClick = onClick
+    )
+}
+
+@Composable
+internal fun QualityControls(m: Dotcha, viewfinder: Boolean = false) {
     val o = m.options
     val enabled = !m.clips.busy && !m.takingPhoto && !m.videoPermissionPending && !m.cameraPending
-    val photo: @Composable (Modifier) -> Unit = { modifier ->
-        QualityMenu(tr("Photo"), tr(o.still.title), Symbol.Camera, "stillSize", modifier, enabled) { close ->
-            StillSize.entries.filter { it != StillSize.Snapshot || o.mode == CaptureMode.Preview }.forEach { size ->
-                DropdownMenuItem(text = { Label(tr(size.title)) },
-                    trailingIcon = { if (size == o.still) Glyph(Symbol.Check) }, onClick = {
+    val video = !viewfinder || o.mode == CaptureMode.Preview
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val compact = viewfinder && video && !largeText && maxWidth >= 274.dp
+        val photo: @Composable (Modifier) -> Unit = { modifier ->
+            val summary = if (compact) when (o.still) {
+                StillSize.Full -> "Full"
+                StillSize.Snapshot -> "Quick"
+                else -> o.still.title
+            } else o.still.title
+            QualityMenu(tr("Photo"), tr(summary), Symbol.Camera, "stillSize", modifier, enabled, compact) { close ->
+                StillSize.entries.filter { it != StillSize.Snapshot || o.mode == CaptureMode.Preview }.forEach { size ->
+                    QualityChoice(tr(size.title), size == o.still) {
                         close()
                         m.changeCameraOptions(o.copy(still = size))
-                    })
+                    }
+                }
             }
         }
-    }
-    val video: @Composable (Modifier) -> Unit = { modifier ->
-        if (o.mode == CaptureMode.Preview) {
-            QualityMenu(tr("Video"), o.videoSize.width.toString() + "p · " + o.frameRate + " fps",
-                Symbol.Video, "videoSize", modifier, enabled) { close ->
+        val resolution: @Composable (Modifier) -> Unit = { modifier ->
+            QualityMenu(tr(if (compact) "Video" else "Video resolution"), o.videoSize.shortLabel, Symbol.Video,
+                "videoSize", modifier, enabled, compact) { close ->
                 VideoSize.entries.reversed().forEach { size ->
-                    DropdownMenuItem(text = { Label(size.label) }, trailingIcon = { if (size == o.videoSize) Glyph(Symbol.Check) },
-                        onClick = { close(); m.changeCameraOptions(o.copy(videoSize = size)) })
-                }
-                DividerLine()
-                listOf(15, 24, 30).forEach { fps ->
-                    DropdownMenuItem(text = { Label("${fps} fps") }, trailingIcon = { if (fps == o.frameRate) Glyph(Symbol.Check) },
-                        onClick = { close(); m.changeCameraOptions(o.copy(frameRate = fps)) })
+                    QualityChoice(size.shortLabel, size == o.videoSize, size.label) {
+                        close()
+                        m.changeCameraOptions(o.copy(videoSize = size))
+                    }
                 }
             }
         }
-    }
-    if (vertical || largeText) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            photo(Modifier.fillMaxWidth())
-            video(Modifier.fillMaxWidth())
+        val rate: @Composable (Modifier) -> Unit = { modifier ->
+            QualityMenu(tr("Frame rate"), o.frameRate.toString() + " fps", Symbol.Clock,
+                "frameRate", modifier, enabled, compact) { close ->
+                VideoSize.frameRates.forEach { fps ->
+                    QualityChoice("$fps fps", fps == o.frameRate) {
+                        close()
+                        m.changeCameraOptions(o.copy(frameRate = fps))
+                    }
+                }
+            }
         }
-    } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        photo(Modifier.weight(1f))
-        video(Modifier.weight(1f))
+        if (compact) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                photo(Modifier.weight(1.12f))
+                resolution(Modifier.weight(1f))
+                rate(Modifier.weight(1f))
+            }
+        } else {
+            val rows = @Composable {
+                Column(Modifier.fillMaxWidth()) {
+                    photo(Modifier.fillMaxWidth())
+                    if (video) {
+                        DividerLine()
+                        resolution(Modifier.fillMaxWidth())
+                        DividerLine()
+                        rate(Modifier.fillMaxWidth())
+                    }
+                }
+            }
+            if (viewfinder) Group(inset = 14.dp) { rows() } else rows()
+        }
     }
 }
 
@@ -120,7 +178,8 @@ private fun CameraFrame(m: Dotcha, modifier: Modifier) {
             Label(status, Modifier.testTag("cameraStatus"), size = 13, color = Color.White,
                 weight = FontWeight.SemiBold, maxLines = 2)
         }
-        val detail = m.notice ?: if (size != null) size.first.toString() + " × " + size.second
+        val detail = m.notice ?: if (size != null) size.first.toString() + " × " + size.second +
+            (c.receivedFps?.let { "  ·  $it fps" } ?: "")
             else if (m.simulated) tr("Simulated glasses") else m.glassesText
         Label(detail, size = 12, color = Color.White, center = true, maxLines = 3,
             modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp).clip(RoundedCornerShape(16.dp))
@@ -131,7 +190,7 @@ private fun CameraFrame(m: Dotcha, modifier: Modifier) {
 }
 
 @Composable
-private fun CameraControls(m: Dotcha, landscape: Boolean) {
+private fun CameraControls(m: Dotcha) {
     val clip = m.clips
     val stream = m.cameraMode == CaptureMode.Preview
     val ready = m.cameraReady && !m.takingPhoto && !m.videoPermissionPending
@@ -151,7 +210,7 @@ private fun CameraControls(m: Dotcha, landscape: Boolean) {
                 Note(tr("Leaving the camera stops and saves your video."), center = true)
             return@Column
         }
-        QualityControls(m, vertical = landscape)
+        QualityControls(m, viewfinder = true)
         BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min = 84.dp), contentAlignment = Alignment.Center) {
             if (stream) {
                 // Reserve the shutter plus 8 dp clearance on each side. The labels
@@ -220,12 +279,12 @@ fun Viewfinder(m: Dotcha) {
                 Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     CameraFrame(m, Modifier.weight(1f).fillMaxHeight())
                     Box(Modifier.width(250.dp).fillMaxHeight().verticalScroll(rememberScrollState()),
-                        contentAlignment = Alignment.Center) { CameraControls(m, true) }
+                        contentAlignment = Alignment.Center) { CameraControls(m) }
                 }
             } else Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 CameraFrame(m, Modifier.fillMaxWidth().weight(1f))
                 Box(Modifier.heightIn(max = controlsHeight).verticalScroll(rememberScrollState())) {
-                    CameraControls(m, false)
+                    CameraControls(m)
                 }
             }
         }

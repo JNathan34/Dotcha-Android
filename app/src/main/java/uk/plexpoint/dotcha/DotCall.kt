@@ -115,6 +115,7 @@ class DotCall(private val model: Dotcha) {
         model.vision.resetReceiptWarning()
         metrics.current = CallMetric(trigger, started, background = !model.visible)
         model.page = Page.Call
+        if (!model.simulated) audio.startSounds(model.glasses.info, requested, model.options)
         step(CallPhase.Starting)
         model.remote.beginCall()
         val demo = model.simulation
@@ -204,6 +205,7 @@ class DotCall(private val model: Dotcha) {
                 step(CallPhase.Live)
                 peer.live(muted)
                 model.vision.begin(dot, demo?.photos ?: model.browser)
+                if (demo == null) audio.connected()
                 metrics.mode("Voice call")
                 var lostAt: Long? = null
                 var checkAuto = RemotePolicy.mayAutoStart(model.remote.grant, requested, dot, trigger, muted, canListen)
@@ -227,6 +229,7 @@ class DotCall(private val model: Dotcha) {
                             sendingAudio = false
                             samplePending = false
                             model.vision.interrupt()
+                            if (demo == null) audio.reconnecting()
                         }
                         delay(200)
                         continue
@@ -237,6 +240,7 @@ class DotCall(private val model: Dotcha) {
                         metrics.current = metrics.current?.let { it.copy(recoveries = it.recoveries + 1) }
                         peer.mute(muted)
                         model.vision.recovered()
+                        if (demo == null) audio.connected()
                     }
                     if (checkAuto && time - connected >= 600) {
                         checkAuto = false
@@ -405,7 +409,7 @@ class DotCall(private val model: Dotcha) {
             runCatching { peer?.close() }
         }
         runCatching { model.vision.end() }
-        audio.end()
+        if (!model.simulated) audio.end()
     }
 
     fun end(reason: String? = null) {

@@ -56,10 +56,15 @@ Choose **Preview** beside **Connect camera** for photos and video. Choose **Phot
 | --- | --- |
 | **Photo** | **Full resolution** requests the largest still available from the glasses. The preview freezes during transfer because [Meta uses a separate photo mode](https://github.com/meta/meta-wearables-dat-android/blob/main/.cursor/rules/camera-capture.mdc). **Large** and **Medium** request smaller stills. **Quick shot** takes a still while the preview is running. |
 | **Round shutter** | Review the photo, check its dimensions, rotate it if necessary and tap **Save to Gallery**. Dotcha keeps only the latest unsaved shot in memory. Save it before taking another one or closing the app. |
-| **Video** | Select 720 × 1280, 504 × 896 or 360 × 640 and 15, 24 or 30 fps. Defaults are 720 × 1280 and 24 fps. The live view shows the incoming size. Changing the stream restarts the preview. The [Android glasses SDK](https://github.com/meta/meta-wearables-dat-android/blob/main/.cursor/rules/camera-streaming.mdc#resolution-options) tops out at 720p. Actual throughput depends on the glasses and connection. |
+| **Video resolution** | Choose 720p (720 × 1280), 504p (504 × 896) or 360p (360 × 640). This sets the live stream and the local video recording. |
+| **Frame rate** | Choose 30, 24 or 15 fps independently. Fresh installs start at 720p and 30 fps. Upgrades keep your saved choices. If you used an earlier version, check **Settings → Camera → Frame rate** to select 30 fps. |
 | **Sound on / off** | Choose whether to record microphone audio before tapping Record. If you do not want sound, switch it off. |
 | **Record** | Starts a local MP4 with the selected settings. Tap the red square to finish. Leaving the camera or losing the connection stops recording. Dotcha saves a playable clip when possible. A clip with fewer than two frames is discarded. |
 | **Gallery** | Open it from Home or the camera. Choose **All**, **Photos** or **Videos**. Tap an item to view or share it. Saved photos are in **Pictures/Dotcha** and recordings in **Movies/Dotcha**. Opening Gallery closes the camera. |
+
+The [camera controls](screens/camera-settings.png) work before connecting, or in the viewfinder when the camera is idle. Changing resolution or frame rate restarts the live stream. The numbers below the picture show the size and measured delivery rate of the incoming frames. Allow a second for the first reading. Actual delivery and recorded frame rates can vary with the connection and phone.
+
+[Meta’s Android streaming interface](https://github.com/meta/meta-wearables-dat-android/blob/main/plugins/mwdat-android/skills/camera-streaming/SKILL.md) supports up to 720p and 30 fps. Higher settings in the glasses’ own recorder do not extend this live feed. At 720p Dotcha requests a 12 Mbps H.264 recording, about 90 MB per minute of video at that rate. The phone’s encoder determines the final file size.
 
 The camera and Gallery work without ChatGPT. Standalone recordings are never sent to your Dot. Photo questions during a call use separate upload settings.
 
@@ -96,7 +101,7 @@ Dotcha uses its own browser session. Signing in to Chrome or the ChatGPT app sep
 
 ## Make a call
 
-**Starting call** prepares Bluetooth, checks the signed-in ChatGPT page and prepares a muted WebRTC offer at the same time. For glasses calls, Dotcha verifies the selected glasses and call audio before it dials. Recording and playback start only after the connection is ready.
+**Starting call** prepares Bluetooth, checks the signed-in ChatGPT page and prepares a muted WebRTC offer at the same time. For glasses calls, Dotcha verifies the selected glasses and call audio before it dials. The microphone and remote voice start only after the connection is ready.
 
 **End call** mutes both directions immediately. Dotcha releases the audio connection separately from the server hangup. If you dial again while the server is responding, the new call waits for the same request. **Closing previous call** means there’s an unfinished request for this Dot. Dotcha gives the check up to eight seconds, then stops that dial. It never retries a dial on its own. Server and network delays can still affect connection time.
 
@@ -109,6 +114,20 @@ If Android suspends the signed-in page, **Tap to resume call setup** gives you a
 5. **Message accepted** confirms the post. **Photo verified** means the receipt identified the attachment. Check the chat if you see **Receipt unknown**. Cancelling a transfer cannot recall a file already uploaded. Dotcha does not automatically resend it.
 
 Dotcha follows [the original project’s unofficial ChatGPT integration](https://github.com/incago/Dotcha). Your account, workspace, provider sign-in rules and service changes can affect access. Use a personal Dot with calling enabled.
+
+## Call sounds
+
+Go to **Settings → Sounds → Preview sounds** to [try each sound](screens/sounds.png) without calling. The connecting preview pulses twice. In a real call it repeats until the connection succeeds or the attempt ends.
+
+| What you hear | What it means |
+| --- | --- |
+| A soft repeating pulse | Dotcha is connecting or trying to reconnect. |
+| Two rising tones | Call audio is ready. |
+| Two falling tones | Local call audio has stopped, or the attempt was cancelled or failed. Server cleanup can continue separately. |
+
+Turn **Call sounds** off to mute those three effects. **Sound effect volume** sets the level for Dotcha’s effects, including hands-free photo feedback. **Quieter standby tone** affects only the sound when the glasses remote becomes ready. Neither setting changes the voice volume or the microphone in video recordings.
+
+For a glasses gesture, Dotcha looks for the selected pair before playing. If Bluetooth disconnects or another app takes audio focus, a tone can be missed. [Meta controls the glasses’ indicator light in firmware](https://github.com/facebook/meta-wearables-dat-ios/discussions/170). Dotcha leaves it alone and never opens the camera just to signal call status.
 
 ## Use the glasses controls
 
@@ -141,7 +160,7 @@ Start unlocked, in a connected call with the microphone unmuted. Tap **Enable ha
 | 日本語 | メガネで確認して | これは何？ | 写真を撮って | ハンズフリーをオフにして |
 | 简体中文 | 用眼镜看一下 | 这是什么？ | 拍照 | 关闭免提 |
 
-Say a command as a separate phrase. For **What am I looking at?**, wait for the confirmation tone, then say **Take a photo** within ten seconds. Staying silent or saying **Cancel** skips the photo. **Short hints** hides extra explanations and examples. It leaves voice commands and the length of Dot’s answers unchanged.
+Say a command as a separate phrase. For **What am I looking at?**, wait for the confirmation tone, then say **Take a photo** within ten seconds. Staying silent or saying **Cancel** skips the photo. Turn off **Settings → Show tips and examples** to hide extra on-screen explanations and sample phrases. This leaves voice commands and the length of Dot’s answers unchanged.
 
 **Ask by voice** is a separate one-shot option. Choose review or immediate send, then speak the command within seven seconds. English recognition uses a bundled model. The other languages depend on the phone’s installed on-device recognition service. If speech is unavailable during a call, use the on-screen shutter and type the question.
 

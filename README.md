@@ -15,10 +15,10 @@
 **Galaxy S24 Ultra · Android 13+ · ARM64**<br>
 This native Kotlin and Jetpack Compose port of [incago/Dotcha, iOS build 51](https://github.com/incago/Dotcha/tree/93fa7a84f8a3d1317cac06365f08a346384fbed5) runs alongside Meta AI. Pair your glasses there, then try the standalone camera in Dotcha before signing into ChatGPT.
 
-> **New in 1.0.6** · [Call again after hanging up](docs/INSTALL.md#make-a-call) without waiting for the standby tone. Hide the standby notification separately from call controls. [Dress your Dot](docs/INSTALL.md#personalise-your-dot), import custom ChatGPT or Codex pets and match your app icon to a built-in shape and colour.
+> **New in 1.0.7** · [Hear when a call connects or ends](docs/INSTALL.md#call-sounds). A soft pulse repeats while you wait. [Set video resolution and frame rate separately](docs/INSTALL.md#camera-and-gallery), see the incoming frame rate and preview the full 720p stream. Settings panels stay in place when you reach the bottom.
 
-<p align="center"><img src="docs/screens/pets.gif" width="560" alt="Animated previews of the kitten, cloud and pixel moth drawn by Dotcha"></p>
->
+<p align="center"><a href="docs/INSTALL.md#personalise-your-dot"><img src="docs/screens/pets.gif" width="560" alt="Animated previews of the kitten, cloud and pixel moth drawn by Dotcha"></a></p>
+
 > **Update** in **Settings → App updates → Check now**. [Sign-in help](docs/INSTALL.md#sign-in-to-chatgpt) · [Meta AI setup](docs/INSTALL.md#let-meta-ai-connect-dotcha)
 
 ## Screenshots
@@ -52,7 +52,7 @@ Only published stable releases trigger updates. See the [update guide](docs/INST
 ## What's included
 
 - Keep Classic, customise one of 11 animated pets or bring your own photo or ChatGPT or Codex pet sheet. Choose a shape once, then change its colour, face, glasses, headwear and neckwear independently. [See the editor](docs/INSTALL.md#personalise-your-dot).
-- Light and dark layouts, six feedback sounds and an English, Spanish, Korean, Japanese and Simplified Chinese interface.
+- Light and dark layouts, nine [sound previews](docs/screens/sounds.png) and an English, Spanish, Korean, Japanese and Simplified Chinese interface.
 - A standalone camera with [Meta’s Android toolkit](https://github.com/meta/meta-wearables-dat-android), portrait correction, adjustable photo size and local MP4 video with optional microphone sound. The Gallery shows photos and videos saved by Dotcha. You can browse, play or share them without signing in.
 - ChatGPT sign-in in a private Android WebView, Dot selection, session restoration, audio-only WebRTC calls, mute and hang-up, Bluetooth routing, background controls and call recovery.
 - Photo review, typed questions, one-shot voice requests and opt-in hands-free capture. The same chat receives a JPEG and the question. The camera preview stays local. Failed transfers are never automatically resent.
@@ -80,7 +80,7 @@ This is an independent Android Studio project. The iOS checkout is optional and 
 
 - Use a recent Android Studio with its bundled JDK, the Android 37 SDK and Android SDK Build Tools 36.0.0. This project was built with JBR 25, Gradle 9.8.2, Android Gradle Plugin 9.4.1 and Kotlin Compose compiler 2.4.20.
 - Set `ANDROID_HOME` and `JAVA_HOME` or open the project in Android Studio. The first build downloads Maven and Gradle dependencies. The project uses Google Maven and Maven Central.
-- Minimum Android 13 (API 33). Target API 36. Version 1.0.6, code 57. The release APK is ARM64. The debug app uses a separate package with the `.debug` suffix and cannot install release updates.
+- Minimum Android 13 (API 33). Target API 36. Version 1.0.7, code 58. The release APK is ARM64. The debug app uses a separate package with the `.debug` suffix and cannot install release updates.
 
 On Windows PowerShell, from this folder, run the following commands.
 

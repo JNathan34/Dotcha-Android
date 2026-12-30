@@ -125,7 +125,8 @@ class AndroidDataTest {
         val store = Storage(app)
         assertEquals(Options(), store.readOptions())
         val options = Options(remote = false, minutes = 30, continuous = false, quick = true, keep = true, prepare = true,
-            button = true, size = UploadSize.Economy, hints = true, quiet = true, volume = 2, mode = CaptureMode.Full)
+            button = true, size = UploadSize.Economy, hints = true, quiet = true, volume = 2, mode = CaptureMode.Full,
+            callSounds = false)
         store.writeOptions(options)
         val dot = Dot("space", "dot", "thread", "Confidential name")
         store.selection = dot
@@ -184,7 +185,7 @@ class AndroidDataTest {
     }
 
     @Test fun mediaBindingFollowsTheRegisteredBluetoothOutputOnly() {
-        val manager = AudioRoutes(app) {}
+        val manager = app.model.audio
         val device = GlassesInfo("pair", "My Meta glasses", true, true)
         val output = Route("7", "My Meta glasses", true, "AA:11")
         val approved = manager.binding(device, output)!!
@@ -237,16 +238,14 @@ class AndroidDataTest {
         fun frame(width: Int, height: Int, luma: Int): Bitmap {
             val count = width * height
             val yuv = ByteArray(count * 3 / 2) { if (it < count) luma.toByte() else 128.toByte() }
-            return requireNotNull(Imaging.preview(ByteBuffer.wrap(yuv), width, height, 896, buffers))
+            return Imaging.fullPreview(yuv, width, height, buffers)
         }
         val first = frame(720, 1280, 235)
-        val data = buffers.planes
         val pixels = buffers.pixels
         val second = frame(360, 640, 16)
-        assertSame(data, buffers.planes)
         assertSame(pixels, buffers.pixels)
-        assertEquals(504, first.width)
-        assertEquals(896, first.height)
+        assertEquals(720, first.width)
+        assertEquals(1280, first.height)
         assertEquals(360, second.width)
         assertEquals(640, second.height)
         assertEquals(Color.WHITE, first.getPixel(40, 40))
@@ -255,14 +254,17 @@ class AndroidDataTest {
 
     @Test fun previewConvertsI420LumaAndChromaWithoutMutatingSource() {
         val red = ByteBuffer.wrap(byteArrayOf(0, 82, 82, 82, 82, 90, -16)).apply { position(1) }
-        val bitmap = Imaging.preview(red, 2, 2)!!
+        val preview = PreviewFrames()
+        assertTrue(preview.offer(red, 2, 2, 0))
+        val frame = preview.frames.tryReceive().getOrThrow()
+        val bitmap = Imaging.fullPreview(frame.data, frame.width, frame.height, Imaging.PreviewBuffers())
         val pixel = bitmap.getPixel(1, 1)
         assertTrue(Color.red(pixel) >= 250 && Color.green(pixel) < 4 && Color.blue(pixel) < 4)
         assertEquals(1, red.position())
-        assertNull(Imaging.preview(red, 1, 1))
-        assertNull(Imaging.preview(red, 8, 2))
-        assertNull(Imaging.preview(red, 0, 2))
-        assertNull(Imaging.preview(red, 8192, 2))
+        assertFalse(preview.offer(red, 1, 1, 0))
+        assertFalse(preview.offer(red, 8, 2, 0))
+        assertFalse(preview.offer(red, 0, 2, 0))
+        assertFalse(preview.offer(red, 8192, 2, 0))
     }
 
     @Test fun onlyAnUnmodifiedOriginalIsHeldForExportWhileUploadsAreResizedJpegs() {

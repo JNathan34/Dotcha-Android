@@ -1,5 +1,6 @@
 """Validate the shipped Android archive without installing or contacting an account."""
 from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
 from struct import unpack_from
 from zipfile import ZipFile, ZIP_STORED
@@ -7,6 +8,7 @@ import os
 import re
 import subprocess
 import sys
+import wave
 
 project = Path(__file__).resolve().parents[1]
 build = (project / "app/build.gradle.kts").read_text(encoding="utf-8")
@@ -25,6 +27,33 @@ def run(tool, *args):
 def require(test, message):
     if not test:
         raise ValueError(message)
+
+def verify_sounds(archive):
+    # aapt2 can shorten the resource file names. Compare the actual samples.
+    folder = project / "app/src/main/res/raw"
+    expected = {p.stem: p.read_bytes() for p in folder.glob("*.wav")}
+    paths = [n for n in archive.namelist() if n.endswith(".wav")]
+    require(len(paths) == len(expected) == 9, "Expected nine notification sounds")
+    require(all(archive.getinfo(p).compress_type == ZIP_STORED for p in paths),
+            "SoundPool needs seekable sound resources")
+    require(sorted(archive.read(p) for p in paths) == sorted(expected.values()),
+            "Notification sounds differ from the source")
+    for name, ms in (("call_pulse", 184), ("call_connected", 230), ("call_ended", 204)):
+        with wave.open(BytesIO(expected[name]), "rb") as wav:
+            require((wav.getnchannels(), wav.getsampwidth(), wav.getframerate()) == (1, 2, 24000),
+                    "Unexpected call audio format")
+            samples = wav.getnframes()
+            require(samples == ms * 24, "Call sound length changed")
+            pcm = unpack_from(f"<{samples}h", wav.readframes(samples))
+            require(pcm[0] == pcm[-1] == 0 and max(map(abs, pcm)) < 16384, "Check sound envelope")
+            require(max(map(abs, pcm[:360])) > 500, "Too much leading silence")
+            def crossings(part):
+                return sum(a <= 0 < b for a, b in zip(part, part[1:]))
+            change = crossings(pcm[-1440:]) - crossings(pcm[:1440])
+            if name == "call_connected":
+                require(change > 5, "Connected sound should rise")
+            elif name == "call_ended":
+                require(change < -5, "End sound should fall")
 
 def verify_library(raw):
     require(raw[0:6] == b"\x7fELF\x02\x01" and unpack_from("<H", raw, 18)[0] == 183,
@@ -131,7 +160,8 @@ def verify():
                         "Unexpected speech model")
         release_client = False
         account_link = False
-        missing_features = {b"ClipRecorder", b"AndroidClip", b"GalleryMedia", b"PictureFile", b"CameraScreensKt"}
+        missing_features = {b"ClipRecorder", b"AndroidClip", b"GalleryMedia", b"PictureFile", b"CameraScreensKt",
+                            b"CallSounds", b"CuePool", b"PreviewFrames", b"StreamRate"}
         for name in members:
             require(not name.endswith((".p12", ".jks", ".keystore", ".pass", ".mp4", ".wav.orig")),
                     "Unexpected private file or test fixture " + name)
@@ -154,13 +184,13 @@ def verify():
                         "Test simulation present in release code")
         require(release_client, "Missing release API endpoint in DEX")
         require(account_link, "Missing full-page OpenAI sign-in link in DEX")
-        require(not missing_features, "Missing camera or picture features " + repr(missing_features))
+        require(not missing_features, "Missing app features " + repr(missing_features))
         require(b"Fine-grained token" not in archive.read("assets/android-strings.json"),
                 "Obsolete private update fields in bundled translations")
-        require(len([n for n in members if n.endswith(".wav")]) == 6, "Missing notification cues")
+        verify_sounds(archive)
     digest = sha256(apk.read_bytes()).hexdigest()
     require(digest == Path(str(apk) + ".sha256").read_text().strip().split()[0], "Checksum file mismatch")
-    print("PASS  release application, launcher, permissions, v3 signing, unmodified assets, six cues, no test fixtures")
+    print("PASS  release application, launcher, permissions, v3 signing, unmodified assets, nine sounds, no test fixtures")
     print("PASS  full-page OpenAI sign-in link and public update feed")
     print("PASS  foreground standby, camera, video recorder, Gallery and picture editor")
     print(f"PASS  {len(native)} ARM64 libraries, 16 KiB APK and ELF LOAD alignment")

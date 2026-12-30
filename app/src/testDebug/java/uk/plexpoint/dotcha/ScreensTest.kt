@@ -3,6 +3,7 @@ package uk.plexpoint.dotcha
 import android.graphics.Bitmap
 import android.os.Looper
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import org.junit.Assert.*
@@ -101,11 +102,88 @@ class ScreensTest {
             assertEquals(top, header.fetchSemanticsNode().boundsInRoot)
             assertEquals(bottom, version.assertIsDisplayed().fetchSemanticsNode().boundsInRoot)
         }
-        ui.onNodeWithTag("shortHints").performScrollTo().performClick()
-        ui.onNodeWithTag("shortHints").assertIsOn()
+        ui.onNodeWithTag("showTips").performScrollTo().assertIsOn().performClick().assertIsOff()
         ui.onNodeWithText("Done").performClick()
         tap("callOptions")
         ui.onNodeWithText("Once ready, Dotcha", substring = true).assertDoesNotExist()
+    }
+
+    private fun checkBottom(tag: String, footer: String? = null, header: String? = null) {
+        val list = ui.onNodeWithTag(tag)
+        val axis = list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+        if (footer != null) ui.onNodeWithTag(footer).performScrollTo()
+        repeat(3) { if (axis.value() < axis.maxValue()) list.performTouchInput { swipeUp() } }
+        ui.waitForIdle()
+        assertEquals("Bottom of $tag", axis.maxValue(), axis.value(), 1f)
+        val start = list.fetchSemanticsNode().boundsInRoot
+        val last = footer?.let { ui.onNodeWithTag(it).assertIsDisplayed() }
+        val first = header?.let { ui.onNodeWithTag(it).assertIsDisplayed() }
+        val bottom = last?.fetchSemanticsNode()?.boundsInRoot
+        val top = first?.fetchSemanticsNode()?.boundsInRoot
+        val end = axis.maxValue()
+        repeat(2) {
+            ui.mainClock.autoAdvance = false
+            try {
+                list.performTouchInput { swipeUp(durationMillis = 150) }
+                repeat(8) {
+                    ui.mainClock.advanceTimeByFrame()
+                    assertEquals(start, list.fetchSemanticsNode().boundsInRoot)
+                    assertEquals(bottom, last?.fetchSemanticsNode()?.boundsInRoot)
+                    assertEquals(top, first?.fetchSemanticsNode()?.boundsInRoot)
+                    assertEquals(end, axis.value(), 1f)
+                    assertEquals(end, axis.maxValue(), 1f)
+                }
+            } finally { ui.mainClock.autoAdvance = true }
+            advance(500)
+            assertEquals(bottom, last?.fetchSemanticsNode()?.boundsInRoot)
+            assertEquals(end, axis.value(), 1f)
+        }
+    }
+
+    @Test @Config(qualifiers = "en-rGB-w360dp-h640dp-320dpi")
+    fun panelsKeepTheirHeadersAndFootersStationaryThroughoutFlingAndSettle() {
+        signedIn()
+        ui.runOnIdle { repeat(12) { model.remote.event("Audio changed", "Waiting for glasses audio") } }
+        for (panel in listOf(Sheet.Settings, Sheet.Tones, Sheet.Guide, Sheet.Stats, Sheet.Connection, Sheet.Recovery)) {
+            ui.runOnIdle { model.sheet = panel }
+            ui.onNodeWithTag("sheet" + panel.name).assertIsDisplayed()
+            checkBottom("sheetScroll", "sheetEnd", "sheetHeader")
+        }
+        ui.onNodeWithTag("sheetHeader").performTouchInput {
+            swipe(center, center.copy(y = center.y + 240f))
+        }
+        ui.waitForIdle()
+        assertNull(model.sheet)
+        tap("callOptions")
+        checkBottom("optionsScroll")
+        tap("dial")
+        ui.onNodeWithText("Call diagnostics").performScrollTo().performClick()
+        checkBottom("callScroll")
+        tap("hangup")
+    }
+
+    @Test fun soundPreviewsReturnToTheSamePlaceAndKeepStandbyAndTipsIndependent() {
+        signedIn()
+        tap("preferences")
+        val enabled = ui.onNodeWithTag("callSounds").performScrollTo()
+        enabled.assertIsOn().performClick().assertIsOff()
+        ui.onNodeWithTag("quietStandby").performScrollTo().assertIsOff().performClick().assertIsOn()
+        ui.onNodeWithTag("effectVolume").performScrollTo()
+        ui.onNodeWithText("High").performClick()
+        val preview = ui.onNodeWithTag("previewSounds").performScrollTo()
+        val position = preview.fetchSemanticsNode().boundsInRoot
+        capture("43-sound-settings")
+        preview.performClick()
+        capture("44-sound-preview")
+        for (cue in Cue.entries) ui.onNodeWithTag("sound" + cue.name).performScrollTo().performClick()
+        ui.onNodeWithContentDescription("Close").performClick()
+        assertEquals(position, preview.assertIsDisplayed().fetchSemanticsNode().boundsInRoot)
+        assertFalse(model.options.callSounds)
+        assertTrue(model.options.quiet)
+        assertEquals(2, model.options.volume)
+        ui.onNodeWithTag("showTips").performScrollTo().assertIsOn().performClick()
+        assertTrue(model.options.hints)
+        assertTrue(model.options.sound)
     }
 
     @Test fun continuousStandbyCanBeChangedWithoutStartingACallOrUsingAGesture() {
@@ -713,6 +791,33 @@ class ScreensTest {
         assertFalse(model.call.busy)
     }
 
+    @Test fun videoSizeAndFrameRateHaveIndependentMenusAndKeepThePhotoPreference() {
+        simulate()
+        tap("preferences")
+        ui.onNodeWithTag("frameRate").performScrollTo()
+        ui.onNodeWithTag("previewSounds").performScrollTo()
+        ui.onNodeWithTag("stillSize").performScrollTo()
+        capture("45-camera-settings")
+        tap("videoSize")
+        ui.onNodeWithText("720 × 1280").assertIsDisplayed()
+        ui.onNodeWithText("24 fps").assertDoesNotExist()
+        ui.onNodeWithText("360 × 640").performClick()
+        assertEquals(30, model.options.frameRate)
+        tap("frameRate")
+        ui.onNodeWithText("720 × 1280").assertDoesNotExist()
+        ui.onNodeWithText("15 fps").performClick()
+        assertEquals(VideoSize.Low, model.options.videoSize)
+        assertEquals(StillSize.Full, model.options.still)
+        ui.onNodeWithText("Done").performClick()
+        tap("start")
+        ui.onNodeWithText("360p").assertIsDisplayed()
+        ui.onNodeWithText("15 fps").assertIsDisplayed()
+        tap("videoSize")
+        ui.onNodeWithText("720 × 1280").performClick()
+        assertEquals(15, model.options.frameRate)
+        assertEquals(VideoSize.High, model.options.videoSize)
+    }
+
     @Test fun changeBothCameraQualitiesRotateAndReviewFromGalleryWithoutAHomeThumbnail() {
         simulate()
         assertEquals(VideoSize.High, model.options.videoSize)
@@ -722,16 +827,17 @@ class ScreensTest {
         ui.onNodeWithText("504 × 896").performClick()
         ui.onNodeWithText("Done").performClick()
         tap("start")
-        ui.onNodeWithText("504p · 24 fps").assertIsDisplayed()
-        tap("videoSize")
-        ui.onNodeWithText("30 fps").performClick()
+        ui.onNodeWithText("504p").assertIsDisplayed()
+        ui.onNodeWithText("30 fps").assertIsDisplayed()
+        tap("frameRate")
+        ui.onNodeWithText("24 fps").performClick()
         tap("stillSize")
         ui.onNodeWithText("Quick shot").performClick()
         ui.onNodeWithTag("videoSound").assertIsOn().performClick().assertIsOff()
         ui.runOnIdle {
             assertEquals(VideoSize.Medium, model.options.videoSize)
             assertEquals(StillSize.Snapshot, model.options.still)
-            assertEquals(30, model.options.frameRate)
+            assertEquals(24, model.options.frameRate)
             assertFalse(model.options.sound)
         }
         ui.onNodeWithTag("record").assertExists().assertIsNotEnabled()
@@ -799,7 +905,7 @@ class ScreensTest {
             simulate()
             assertEquals(2f, ui.activity.resources.configuration.fontScale, .01f)
             ui.onNodeWithTag("preferences").performClick()
-            ui.onNodeWithTag("shortHints").performScrollTo().performClick().assertIsOn()
+            ui.onNodeWithTag("showTips").performScrollTo().performClick().assertIsOff()
             ui.onNodeWithTag("settingsVersion").performScrollTo().assertIsDisplayed()
             ui.onNodeWithText("Done").performClick()
             ui.onNodeWithTag("start").performScrollTo().performClick()

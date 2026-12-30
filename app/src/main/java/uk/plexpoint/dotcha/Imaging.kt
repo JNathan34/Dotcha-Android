@@ -43,44 +43,47 @@ object Imaging {
         }
     }
 
-    /** One collector owns these reusable arrays. A bitmap copied from them can safely
+    /** One renderer owns the reusable RGB buffer. A bitmap copied from it can safely
      * stay on screen while the next frame is decoded. */
     class PreviewBuffers {
-        var planes = ByteArray(0)
         var pixels = IntArray(0)
     }
 
-    /** DAT's decoded frame is planar I420 (Y, U, V). */
-    fun preview(data: ByteBuffer, width: Int, height: Int, edge: Int = 4096,
-                buffers: PreviewBuffers = PreviewBuffers()): Bitmap? {
-        if (width !in 2..4096 || height !in 2..4096 || width % 2 != 0 || height % 2 != 0) return null
+    /** Full-size I420. Reuse chroma across each 2 × 2 block and avoid any
+     * per-pixel scaling or allocation. Bitmap copies the completed RGB data. */
+    internal fun fullPreview(planes: ByteArray, width: Int, height: Int, buffers: PreviewBuffers): Bitmap {
+        require(width in 2..4096 && height in 2..4096 && width % 2 == 0 && height % 2 == 0)
         val count = width * height
-        val input = data.duplicate()
-        if (input.remaining() < count * 3 / 2) return null
-        val length = count * 3 / 2
-        if (buffers.planes.size < length) buffers.planes = ByteArray(length)
-        val planes = buffers.planes
-        input.get(planes, 0, length)
-        val (outWidth, outHeight) = targetSize(width, height, edge)
-        if (buffers.pixels.size < outWidth * outHeight) buffers.pixels = IntArray(outWidth * outHeight)
+        require(planes.size >= count * 3 / 2)
+        if (buffers.pixels.size < count) buffers.pixels = IntArray(count)
         val pixels = buffers.pixels
-        var i = 0
-        for (outY in 0 until outHeight) {
-            val row = outY * height / outHeight
-            val chroma = count + (row shr 1) * (width shr 1)
-            for (outX in 0 until outWidth) {
-                val x = outX * width / outWidth
-                val off = chroma + (x shr 1)
-                val y = ((planes[row * width + x].toInt() and 255) - 16).coerceAtLeast(0) * 298
-                val u = (planes[off].toInt() and 255) - 128
-                val v = (planes[off + count / 4].toInt() and 255) - 128
-                val r = ((y + 409 * v + 128) shr 8).coerceIn(0, 255)
-                val g = ((y - 100 * u - 208 * v + 128) shr 8).coerceIn(0, 255)
-                val b = ((y + 516 * u + 128) shr 8).coerceIn(0, 255)
-                pixels[i++] = (0xff shl 24) or (r shl 16) or (g shl 8) or b
+        var chroma = count
+        for (row in 0 until height step 2) {
+            var i = row * width
+            val end = i + width
+            while (i < end) {
+                val u = (planes[chroma].toInt() and 255) - 128
+                val v = (planes[chroma + count / 4].toInt() and 255) - 128
+                val red = 409 * v + 128
+                val green = 128 - 100 * u - 208 * v
+                val blue = 516 * u + 128
+                pixels[i] = argb(planes[i], red, green, blue)
+                pixels[i + 1] = argb(planes[i + 1], red, green, blue)
+                pixels[i + width] = argb(planes[i + width], red, green, blue)
+                pixels[i + width + 1] = argb(planes[i + width + 1], red, green, blue)
+                i += 2
+                chroma++
             }
         }
-        return Bitmap.createBitmap(pixels, outWidth, outHeight, Bitmap.Config.ARGB_8888)
+        return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
+    }
+
+    private fun argb(luma: Byte, red: Int, green: Int, blue: Int): Int {
+        val y = ((luma.toInt() and 255) - 16).coerceAtLeast(0) * 298
+        val r = ((y + red) shr 8).coerceIn(0, 255)
+        val g = ((y + green) shr 8).coerceIn(0, 255)
+        val b = ((y + blue) shr 8).coerceIn(0, 255)
+        return (0xff shl 24) or (r shl 16) or (g shl 8) or b
     }
 
     fun targetSize(width: Int, height: Int, edge: Int): Pair<Int, Int> {

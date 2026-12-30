@@ -27,7 +27,8 @@ import androidx.core.view.WindowCompat
 
 @Composable
 fun DotchaRoot(m: Dotcha) {
-    CompositionLocalProvider(LocalPicture provides m.pictures.current, LocalPetSheet provides m.pictures.sheet,
+    CompositionLocalProvider(LocalOverscrollFactory provides null,
+        LocalPicture provides m.pictures.current, LocalPetSheet provides m.pictures.sheet,
         LocalPetMotion provides (m.visible && m.sheet == null && m.dialog == null)) { DotchaContent(m) }
 }
 

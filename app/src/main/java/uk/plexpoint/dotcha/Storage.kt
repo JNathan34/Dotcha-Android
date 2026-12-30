@@ -75,9 +75,10 @@ class Storage(context: Context) {
             mode = if (getBoolean("full", false)) CaptureMode.Full else CaptureMode.Preview,
             autoConnect = getBoolean("autoConnect", true),
             videoSize = VideoSize.entries.find { it.name == getString("videoSize", null) } ?: VideoSize.High,
-            frameRate = getInt("frameRate", 24),
+            frameRate = getInt("frameRate", VideoSize.DEFAULT_FPS),
             still = StillSize.entries.find { it.name == getString("stillSize", null) } ?: StillSize.Full,
-            sound = getBoolean("videoSound", true)
+            sound = getBoolean("videoSound", true),
+            callSounds = getBoolean("callSounds", true)
         ).normalized()
     }
     fun writeOptions(o: Options) {
@@ -90,6 +91,7 @@ class Storage(context: Context) {
             .putBoolean("full", o.mode == CaptureMode.Full).putBoolean("autoConnect", o.autoConnect)
             .putString("videoSize", o.videoSize.name).putInt("frameRate", o.frameRate)
             .putString("stillSize", o.still.name).putBoolean("videoSound", o.sound)
+            .putBoolean("callSounds", o.callSounds)
         }
     }
 

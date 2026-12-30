@@ -121,8 +121,14 @@ enum class CallPhase(val title: String) {
 }
 enum class CaptureMode(val title: String) { Preview("Preview"), Full("Photo only") }
 enum class VideoSize(val width: Int, val height: Int, val bitrate: Int) {
-    Low(360, 640, 2_000_000), Medium(504, 896, 4_000_000), High(720, 1280, 8_000_000);
+    Low(360, 640, 3_000_000), Medium(504, 896, 6_000_000), High(720, 1280, 12_000_000);
+    val shortLabel get() = "${width}p"
     val label get() = "${width} × ${height}"
+
+    companion object {
+        const val DEFAULT_FPS = 30
+        val frameRates = listOf(30, 24, 15)
+    }
 }
 enum class StillSize(val title: String) {
     Snapshot("Quick shot"), Medium("Medium"), Large("Large"), Full("Full resolution")
@@ -157,13 +163,14 @@ data class Options(
     val button: Boolean = false, val size: UploadSize = UploadSize.Standard,
     val volume: Int = 1, val quiet: Boolean = false, val hints: Boolean = false,
     val mode: CaptureMode = CaptureMode.Preview, val autoConnect: Boolean = true,
-    val videoSize: VideoSize = VideoSize.High, val frameRate: Int = 24,
-    val still: StillSize = StillSize.Full, val sound: Boolean = true
+    val videoSize: VideoSize = VideoSize.High, val frameRate: Int = VideoSize.DEFAULT_FPS,
+    val still: StillSize = StillSize.Full, val sound: Boolean = true,
+    val callSounds: Boolean = true
 ) {
     fun normalized() = copy(
         minutes = if (minutes in listOf(10, 30, 60)) minutes else 0, volume = volume.coerceIn(0, 2),
         keep = quick && keep, prepare = quick && keep && prepare,
-        frameRate = if (frameRate in listOf(15, 24, 30)) frameRate else 24,
+        frameRate = if (frameRate in VideoSize.frameRates) frameRate else VideoSize.DEFAULT_FPS,
         still = if (mode == CaptureMode.Full && still == StillSize.Snapshot) StillSize.Full else still
     )
     val gain: Float get() = listOf(.18f, .35f, .65f)[volume]
