@@ -62,6 +62,18 @@ class ScreensTest {
         assertTrue(model.remote.armed)
     }
 
+    @Test fun notificationRowOpensOnlyTheAndroidStandbyChannel() {
+        shadowOf(model.app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        signedIn()
+        tap("preferences")
+        ui.onNodeWithTag("standbyNotifications").performScrollTo().performClick()
+        val action = shadowOf(model.app).nextStartedActivity
+        assertEquals(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS, action.action)
+        assertEquals(CallChannels.standby, action.getStringExtra(android.provider.Settings.EXTRA_CHANNEL_ID))
+        assertEquals(model.app.packageName, action.getStringExtra(android.provider.Settings.EXTRA_APP_PACKAGE))
+        assertTrue(model.options.remote)
+    }
+
     @Test fun flingingSettingsStopsAtTheSameFooterAndKeepsRoundSwitches() {
         signedIn()
         tap("preferences")
@@ -116,6 +128,63 @@ class ScreensTest {
         output.parentFile?.mkdirs()
         output.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
         assertTrue(bitmap.width > 300 && bitmap.height > 500)
+    }
+
+    @Test fun oneTapCutsAudioAndSecondDialJoinsOnlyThePreviousHangup() {
+        val base = simulationForDebug()
+        val server = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val events = mutableListOf<String>()
+        var number = 0
+        val scenario = object : Simulation by base {
+            override fun media(): VoiceMedia {
+                val n = ++number
+                return object : VoiceMedia by base.media() {
+                    override fun live(muted: Boolean) { events += "live $n" }
+                    override fun mute(value: Boolean) { if (value) events += "mute $n" }
+                    override fun close() { events += "close $n" }
+                }
+            }
+            override val signal = object : Signaling by base.signal {
+                override suspend fun create(dot: Dot, sdp: String): Answer {
+                    events += "create $number"
+                    return Answer("rtc_$number", sdp)
+                }
+                override suspend fun stop(dot: Dot, id: String) {
+                    events += "stop $id"
+                    if (id == "rtc_1") server.await()
+                }
+            }
+        }
+        ui.runOnIdle { model.useSimulation(scenario) }
+        tap("dotVoice")
+        tap("loadDot")
+        tap("dot0")
+        tap("dotVoice")
+        assertTrue(model.call.live)
+        ui.runOnIdle { model.remote.handle(RemoteKey.Play) }
+        ui.waitForIdle()
+        assertFalse(model.call.busy)
+        assertTrue(model.remote.armed)
+        assertTrue(model.metrics.calls.single().finishing)
+        assertEquals(listOf("create 1", "live 1", "mute 1", "close 1", "stop rtc_1"), events)
+        ui.runOnIdle { model.dial() }
+        ui.waitForIdle()
+        assertEquals(CallPhase.Cleanup, model.call.phase)
+        assertEquals(1, events.count { it.startsWith("create") })
+        ui.runOnIdle { server.complete(Unit) }
+        ui.waitUntil(5000) { model.call.live }
+        assertEquals(Page.Call, model.page)
+        assertEquals(listOf("create 2", "live 2"), events.takeLast(2))
+        assertEquals(1, events.count { it == "stop rtc_1" })
+        assertTrue(model.metrics.calls.single().clean)
+        assertNull(model.notice)
+        advance(400)
+        ui.runOnIdle { model.remote.handle(RemoteKey.Next) }
+        ui.waitForIdle()
+        assertFalse(model.call.busy)
+        assertEquals(listOf("mute 2", "close 2", "stop rtc_2"), events.takeLast(3))
+        assertTrue(model.metrics.calls.all { it.clean })
+        assertEquals(2, number)
     }
 
     @Test fun hangupDuringAQuestionPreservesBothWarnings() {
@@ -421,6 +490,140 @@ class ScreensTest {
         assertFalse(model.call.busy)
         assertNull(model.latest)
         capture("01-first-install")
+    }
+
+    private fun pictureScreen(name: String) {
+        ui.waitForIdle()
+        val bitmap = ui.onNodeWithTag("pictureEditor").captureToImage().asAndroidBitmap()
+        val output = File("build/screens/$name.png")
+        output.parentFile?.mkdirs()
+        output.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+    }
+
+    @Test fun petImportSelectMotionCancelRemovalThenConfirm() {
+        signedIn()
+        tap("avatar")
+        ui.waitUntil(5000) { !model.pictures.busy }
+        val uri = android.net.Uri.parse("content://uk.plexpoint.dotcha.test/atlas.png")
+        val image = Bitmap.createBitmap(1536, 1872, Bitmap.Config.ARGB_8888)
+        image.eraseColor(android.graphics.Color.BLUE)
+        val bytes = java.io.ByteArrayOutputStream().also { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        image.recycle()
+        shadowOf(model.app.contentResolver).registerInputStream(uri, bytes.toByteArray().inputStream())
+        val pet = kotlinx.coroutines.runBlocking { model.pictures.importPets(listOf(uri)).single() }
+        ui.onNodeWithTag("imported" + pet.key).performScrollTo().performClick()
+        tap("pictureTabMotion")
+        ui.onNodeWithTag("moveJump").performScrollTo().performClick().assertIsSelected()
+        ui.waitUntil(7000) { runCatching { ui.onNodeWithText("Save").assertIsEnabled() }.isSuccess }
+        ui.onNodeWithText("Save").assertIsEnabled().performClick()
+        ui.waitUntil(7000) { !model.pictures.busy && model.sheet == null }
+        assertEquals(PetMove.Jump, model.pictures.current.move)
+        assertEquals(pet.key, model.pictures.current.petId)
+        assertNotNull(model.pictures.sheet)
+        tap("avatar")
+        ui.onNodeWithText("Remove from library").performScrollTo().performClick()
+        ui.onNodeWithContentDescription("Close").performClick()
+        assertEquals(pet.key, model.pictures.current.petId)
+        tap("avatar")
+        ui.onNodeWithText("Remove from library").performScrollTo().performClick()
+        ui.onNodeWithText("Save").performClick()
+        ui.waitUntil(5000) { !model.pictures.busy && model.sheet == null }
+        assertTrue(model.pictures.pets.isEmpty())
+        assertNull(model.pictures.sheet)
+        assertTrue(model.pictures.current.builtIn)
+    }
+
+    @Test @Config(qualifiers = "en-rGB-w375dp-h810dp-320dpi")
+    fun petControlsRemainReachableAtDoubleFontSize() {
+        val scale = org.robolectric.RuntimeEnvironment.getFontScale()
+        try {
+            org.robolectric.RuntimeEnvironment.setFontScale(2f)
+            ui.activityRule.scenario.recreate()
+            signedIn()
+            ui.onNodeWithTag("avatar").performScrollTo().performClick()
+            ui.waitUntil(5000) { !model.pictures.busy }
+            ui.onNodeWithTag("shapeKitten").performScrollTo().performClick()
+            ui.onNodeWithTag("pictureTabWear").performScrollTo().performClick()
+            ui.onNodeWithTag("NeckwearScarf").performScrollTo().performClick()
+            ui.onNodeWithTag("pictureTabIcon").performScrollTo().performClick()
+            ui.onNodeWithTag("matchIcon").performScrollTo().performClick()
+            ui.onNodeWithText("Save").assertIsDisplayed()
+            pictureScreen("42-pet-large")
+        } finally { org.robolectric.RuntimeEnvironment.setFontScale(scale) }
+    }
+
+    @Test fun petShapeColourExpressionLayersAndLauncherSaveTogether() {
+        signedIn()
+        tap("avatar")
+        ui.waitUntil(5000) { !model.pictures.busy }
+        tap("shapeCloud")
+        tap("tintLilac")
+        tap("pictureTabFace")
+        tap("ExpressionSmile")
+        tap("CheeksFreckles")
+        tap("pictureTabWear")
+        tap("EyewearRound")
+        tap("HeadwearHeadphones")
+        ui.onNodeWithTag("NeckwearBow").performScrollTo().performClick()
+        advance(1300)
+        pictureScreen("34-wear")
+        tap("pictureTabIcon")
+        ui.onNodeWithTag("matchIcon").assertIsOn().performClick().assertIsOff()
+        tap("pictureTabPet")
+        ui.onNodeWithTag("shapeCloud").assertIsSelected()
+        ui.onNodeWithTag("tintLilac").assertIsSelected()
+        pictureScreen("35-pet")
+        tap("pictureTabFace")
+        pictureScreen("36-face")
+        tap("pictureTabIcon")
+        tap("matchIcon")
+        pictureScreen("37-icon")
+        ui.onNodeWithText("Save").performClick()
+        ui.waitUntil(5000) { !model.pictures.busy && model.sheet == null }
+        val chosen = DotPicture(DotTint.Lilac, shape = PetShape.Cloud,
+            style = PetStyle(Face.Smile, Frames.Round, Headwear.Headphones, Collar.Bow, Cheeks.Freckles))
+        assertEquals(chosen, model.pictures.current)
+        assertEquals(chosen, PictureFile(model.app).read())
+        capture("38-pet-home")
+        tap("dotVoice")
+        assertTrue(model.call.live)
+        capture("39-pet-call")
+        tap("hangup")
+    }
+
+    @Test @Config(qualifiers = "en-rGB-w320dp-h640dp-night-320dpi")
+    fun petNarrowDarkControlsScrollWhilePreviewRemainsFixedAndCancelDiscards() {
+        signedIn()
+        ui.onNodeWithTag("avatar").performScrollTo().performClick()
+        ui.waitUntil(5000) { !model.pictures.busy }
+        val before = ui.onNodeWithTag("petStage").getUnclippedBoundsInRoot()
+        ui.onNodeWithTag("shapeMoth").performScrollTo().performClick()
+        ui.onNodeWithTag("tintMint").performScrollTo().performClick()
+        ui.onNodeWithTag("importPets").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("animatePet").performScrollTo().assertIsOn().performClick().assertIsOff()
+        assertEquals(before, ui.onNodeWithTag("petStage").getUnclippedBoundsInRoot())
+        tap("pictureTabWear")
+        ui.onNodeWithTag("HeadwearCrown").performScrollTo().performClick()
+        pictureScreen("40-pet-narrow")
+        ui.onNodeWithContentDescription("Close").performClick()
+        assertEquals(DotPicture(), model.pictures.current)
+    }
+
+    @Test @Config(qualifiers = "en-rGB-w832dp-h384dp-land-420dpi")
+    fun petLandscapePreviewStaysVisibleAndFaceCanUpgradeClassic() {
+        signedIn()
+        ui.onNodeWithTag("avatar").performScrollTo().performClick()
+        ui.waitUntil(5000) { !model.pictures.busy }
+        tap("pictureTabFace")
+        ui.onNodeWithTag("ExpressionWink").performScrollTo().performClick()
+        assertEquals(PetShape.Cloud, model.pictures.edit.selection.value.shape)
+        tap("pictureTabWear")
+        ui.onNodeWithTag("HeadwearBow").performScrollTo().performClick()
+        ui.onNodeWithTag("petStage").assertIsDisplayed()
+        ui.onNodeWithText("Save").assertIsDisplayed()
+        pictureScreen("41-pet-wide")
+        tap("shufflePet")
+        assertTrue(model.pictures.edit.selection.value.layered)
     }
 
     @Test fun choosePictureFromHomeCancelFromSettingsThenRestoreTheOriginal() {

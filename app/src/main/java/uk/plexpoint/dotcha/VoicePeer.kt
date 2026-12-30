@@ -4,6 +4,10 @@ import android.content.Context
 import android.media.AudioFormat
 import android.media.MediaRecorder
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.json.JSONObject
 import org.webrtc.AudioSource
@@ -205,12 +209,28 @@ class VoicePeer(
         }
     }
 
-    override fun close() {
-        if (closed) return
+    /** Cut both directions before handing the device back to Android. Native
+     * WebRTC thread joins can block, so a live call drains them off the UI thread. */
+    private fun silence() {
         closed = true
         sending = false
         audio?.setMicrophoneMute(true)
+        audio?.setSpeakerMute(true)
         track?.setEnabled(false)
+    }
+
+    internal fun finish(scope: CoroutineScope): Job {
+        silence()
+        return scope.launch(Dispatchers.IO) { runCatching { dispose() } }
+    }
+
+    override fun close() {
+        if (closed) return
+        silence()
+        dispose()
+    }
+
+    private fun dispose() {
         channel?.unregisterObserver()
         channel?.close()
         channel?.dispose()

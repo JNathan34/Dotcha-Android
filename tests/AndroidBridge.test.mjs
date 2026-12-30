@@ -66,6 +66,16 @@ test("readiness is repeated when the page becomes visible, without making a call
     assert.deepEqual(calls, []);
 });
 
+test("a repeated call readiness probe never allocates, reads the session or stops a call", async () => {
+    const {send, calls} = fakePage();
+    for (let i = 0; i < 3; i++) {
+        const id = randomUUID();
+        assert.deepEqual(await send({type:"probe", action:"ready"}, id), {id,result:{ok:true}});
+    }
+    assert.equal((await send({type:"probe", action:"create"})).result.error, "format");
+    assert.deepEqual(calls, []);
+});
+
 test("only explicit list returns Dot identifiers and a name, with the correct request ID", async () => {
     const {send, calls, messages} = fakePage();
     const id = randomUUID();

@@ -1,4 +1,670 @@
 {
+  "On": {
+    "es": "Activado",
+    "ko": "켜짐",
+    "ja": "オン",
+    "zh-Hans": "已开启"
+  },
+  "Standby notification": {
+    "es": "Notificación en espera",
+    "ko": "대기 알림",
+    "ja": "待機中の通知",
+    "zh-Hans": "待机通知"
+  },
+  "Hide the standby notification in Android settings. Call controls stay separate.": {
+    "es": "Puedes ocultar la notificación de espera en los ajustes de Android. Los controles de llamada son independientes.",
+    "ko": "Android 설정에서 대기 알림을 숨길 수 있어요. 통화 제어 알림은 별도예요.",
+    "ja": "Android の設定で待機中の通知を非表示にできます。通話操作の通知は別に表示されます。",
+    "zh-Hans": "可在 Android 设置中隐藏待机通知。通话控制通知单独显示。"
+  },
+  "Restoring glasses audio": {
+    "es": "Restableciendo el audio de las gafas",
+    "ko": "안경 오디오 복원 중",
+    "ja": "メガネの音声を復元中",
+    "zh-Hans": "正在恢复眼镜音频"
+  },
+  "Calling again when glasses audio is ready": {
+    "es": "Se volverá a llamar cuando el audio esté listo",
+    "ko": "안경 오디오가 준비되면 다시 전화할게요",
+    "ja": "メガネの音声が戻ると再発信します",
+    "zh-Hans": "眼镜音频恢复后将重新拨打"
+  },
+  "Server hangup": {
+    "es": "Cierre en el servidor",
+    "ko": "서버 통화 종료",
+    "ja": "サーバーでの通話終了",
+    "zh-Hans": "服务器挂断用时"
+  },
+  "Waiting for server": {
+    "es": "Esperando al servidor",
+    "ko": "서버 응답 대기 중",
+    "ja": "サーバーの応答待ち",
+    "zh-Hans": "等待服务器响应"
+  },
+  "ChatGPT & Codex pets": {
+    "es": "Mascotas de ChatGPT y Codex",
+    "ko": "ChatGPT 및 Codex 펫",
+    "ja": "ChatGPT と Codex のペット",
+    "zh-Hans": "ChatGPT 和 Codex 宠物"
+  },
+  "Import pets": {
+    "es": "Importar mascotas",
+    "ko": "펫 가져오기",
+    "ja": "ペットを読み込む",
+    "zh-Hans": "导入宠物"
+  },
+  "Choose pet sheets or a pet ZIP. Maximum 20 MB per sheet and 24 pets in the library.": {
+    "es": "Elige hojas de mascotas o un ZIP. Máximo 20 MB por hoja y 24 mascotas en la colección.",
+    "ko": "펫 시트 또는 ZIP을 선택하세요. 시트당 최대 20MB, 라이브러리에는 최대 24마리까지 저장할 수 있어요.",
+    "ja": "ペットのシートまたは ZIP を選んでください。1 枚 20 MB、ライブラリは 24 匹までです。",
+    "zh-Hans": "请选择宠物精灵图或 ZIP 文件。每张最多 20 MB，宠物库最多可容纳 24 只。"
+  },
+  "Select PNG or WebP sheets (1536 × 1872 or 1536 × 2288) or a pet ZIP. Imports stay on this phone.": {
+    "es": "Elige hojas PNG o WebP (1536 × 1872 o 1536 × 2288) o un ZIP de mascotas. Se guardan en este teléfono.",
+    "ko": "PNG 또는 WebP 시트(1536 × 1872 또는 1536 × 2288)나 펫 ZIP을 선택하세요. 이 휴대폰에만 저장돼요.",
+    "ja": "PNG または WebP のシート（1536 × 1872 または 1536 × 2288）かペットの ZIP を選んでください。この端末にのみ保存されます。",
+    "zh-Hans": "请选择 PNG 或 WebP 精灵图（1536 × 1872 或 1536 × 2288）或宠物 ZIP。仅保存在此手机上。"
+  },
+  "Look around": {
+    "es": "Mirar alrededor",
+    "ko": "둘러보기",
+    "ja": "見回す",
+    "zh-Hans": "环顾四周"
+  },
+  "Starting call": {
+    "es": "Iniciando llamada",
+    "ko": "통화 시작 중",
+    "ja": "通話を開始中",
+    "zh-Hans": "正在发起通话"
+  },
+  "Checking ChatGPT connection": {
+    "es": "Comprobando la conexión con ChatGPT",
+    "ko": "ChatGPT 연결 확인 중",
+    "ja": "ChatGPT の接続を確認中",
+    "zh-Hans": "正在检查 ChatGPT 连接"
+  },
+  "Tap to resume call setup": {
+    "es": "Toca para continuar la llamada",
+    "ko": "눌러서 통화 연결 계속하기",
+    "ja": "タップして通話の準備を再開",
+    "zh-Hans": "点按以继续连接通话"
+  },
+  "Couldn’t confirm the previous call ended. Check ChatGPT and try again.": {
+    "es": "No se pudo confirmar el fin de la llamada anterior. Revisa ChatGPT e inténtalo de nuevo.",
+    "ko": "이전 통화 종료를 확인하지 못했어요. ChatGPT를 확인하고 다시 시도하세요.",
+    "ja": "前の通話が終了したか確認できません。ChatGPT を確認してやり直してください。",
+    "zh-Hans": "无法确认上次通话是否已结束。请检查 ChatGPT 后重试。"
+  },
+  "ChatGPT didn’t wake up. Open Dotcha and call again.": {
+    "es": "ChatGPT no respondió. Abre Dotcha y vuelve a llamar.",
+    "ko": "ChatGPT가 응답하지 않아요. Dotcha를 열고 다시 전화하세요.",
+    "ja": "ChatGPT が応答しません。Dotcha を開いてかけ直してください。",
+    "zh-Hans": "ChatGPT 无响应。请打开 Dotcha 后重新拨打。"
+  },
+  "ChatGPT ready": {
+    "es": "ChatGPT listo",
+    "ko": "ChatGPT 준비됨",
+    "ja": "ChatGPT 準備完了",
+    "zh-Hans": "ChatGPT 已就绪"
+  },
+  "ChatGPT was slow to respond in the background.": {
+    "es": "ChatGPT tardó en responder en segundo plano.",
+    "ko": "백그라운드에서 ChatGPT 응답이 느렸어요.",
+    "ja": "バックグラウンドで ChatGPT の応答に時間がかかりました。",
+    "zh-Hans": "ChatGPT 在后台响应较慢。"
+  },
+  "Stopped at": {
+    "es": "Interrumpida en",
+    "ko": "중단 단계",
+    "ja": "停止した段階",
+    "zh-Hans": "中断阶段"
+  },
+  "Didn’t connect": {
+    "es": "Sin conexión",
+    "ko": "연결 실패",
+    "ja": "接続できませんでした",
+    "zh-Hans": "未连接"
+  },
+  "Mint": {
+    "es": "Menta",
+    "ko": "민트",
+    "ja": "ミント",
+    "zh-Hans": "薄荷绿"
+  },
+  "Lemon": {
+    "es": "Limón",
+    "ko": "레몬",
+    "ja": "レモン",
+    "zh-Hans": "柠檬黄"
+  },
+  "Lilac": {
+    "es": "Lila",
+    "ko": "라일락",
+    "ja": "ライラック",
+    "zh-Hans": "丁香紫"
+  },
+  "Coral": {
+    "es": "Coral",
+    "ko": "코랄",
+    "ja": "コーラル",
+    "zh-Hans": "珊瑚红"
+  },
+  "Lagoon": {
+    "es": "Laguna",
+    "ko": "라군",
+    "ja": "ラグーン",
+    "zh-Hans": "湖蓝"
+  },
+  "Classic": {
+    "es": "Clásico",
+    "ko": "클래식",
+    "ja": "クラシック",
+    "zh-Hans": "经典"
+  },
+  "Cloud": {
+    "es": "Nube",
+    "ko": "구름",
+    "ja": "くも",
+    "zh-Hans": "云朵"
+  },
+  "Mochi": {
+    "es": "Mochi",
+    "ko": "모찌",
+    "ja": "もち",
+    "zh-Hans": "麻薯"
+  },
+  "Kitten": {
+    "es": "Gatito",
+    "ko": "아기 고양이",
+    "ja": "子ねこ",
+    "zh-Hans": "小猫"
+  },
+  "Bunny": {
+    "es": "Conejito",
+    "ko": "토끼",
+    "ja": "うさぎ",
+    "zh-Hans": "兔子"
+  },
+  "Sprout": {
+    "es": "Brote",
+    "ko": "새싹",
+    "ja": "ふたば",
+    "zh-Hans": "嫩芽"
+  },
+  "Bear": {
+    "es": "Oso",
+    "ko": "곰",
+    "ja": "くま",
+    "zh-Hans": "小熊"
+  },
+  "Star": {
+    "es": "Estrella",
+    "ko": "별",
+    "ja": "ほし",
+    "zh-Hans": "星星"
+  },
+  "Orbit": {
+    "es": "Órbita",
+    "ko": "오빗",
+    "ja": "オービット",
+    "zh-Hans": "轨道"
+  },
+  "Chip": {
+    "es": "Chip",
+    "ko": "칩",
+    "ja": "チップ",
+    "zh-Hans": "芯片"
+  },
+  "Moss": {
+    "es": "Musgo",
+    "ko": "모스",
+    "ja": "モス",
+    "zh-Hans": "苔藓"
+  },
+  "Moth": {
+    "es": "Polilla",
+    "ko": "나방",
+    "ja": "モスバタフライ",
+    "zh-Hans": "飞蛾"
+  },
+  "Bright": {
+    "es": "Radiante",
+    "ko": "초롱초롱",
+    "ja": "きらきら",
+    "zh-Hans": "明亮"
+  },
+  "Smile": {
+    "es": "Sonrisa",
+    "ko": "미소",
+    "ja": "にっこり",
+    "zh-Hans": "微笑"
+  },
+  "Laughing": {
+    "es": "Risa",
+    "ko": "활짝 웃음",
+    "ja": "大笑い",
+    "zh-Hans": "大笑"
+  },
+  "Wink": {
+    "es": "Guiño",
+    "ko": "윙크",
+    "ja": "ウインク",
+    "zh-Hans": "眨眼"
+  },
+  "In love": {
+    "es": "Enamorado",
+    "ko": "사랑에 빠짐",
+    "ja": "大好き",
+    "zh-Hans": "心动"
+  },
+  "Calm": {
+    "es": "Tranquilo",
+    "ko": "차분함",
+    "ja": "おだやか",
+    "zh-Hans": "平静"
+  },
+  "Surprised": {
+    "es": "Sorpresa",
+    "ko": "놀람",
+    "ja": "びっくり",
+    "zh-Hans": "惊讶"
+  },
+  "Focused": {
+    "es": "Concentrado",
+    "ko": "집중",
+    "ja": "集中",
+    "zh-Hans": "专注"
+  },
+  "No glasses": {
+    "es": "Sin gafas",
+    "ko": "안경 없음",
+    "ja": "メガネなし",
+    "zh-Hans": "无眼镜"
+  },
+  "Round glasses": {
+    "es": "Gafas redondas",
+    "ko": "둥근 안경",
+    "ja": "丸メガネ",
+    "zh-Hans": "圆框眼镜"
+  },
+  "Square glasses": {
+    "es": "Gafas cuadradas",
+    "ko": "사각 안경",
+    "ja": "角メガネ",
+    "zh-Hans": "方框眼镜"
+  },
+  "Sunglasses": {
+    "es": "Gafas de sol",
+    "ko": "선글라스",
+    "ja": "サングラス",
+    "zh-Hans": "太阳镜"
+  },
+  "Heart glasses": {
+    "es": "Gafas de corazón",
+    "ko": "하트 안경",
+    "ja": "ハートメガネ",
+    "zh-Hans": "爱心眼镜"
+  },
+  "No headwear": {
+    "es": "Sin adorno",
+    "ko": "머리 장식 없음",
+    "ja": "かぶりものなし",
+    "zh-Hans": "无头饰"
+  },
+  "Headphones": {
+    "es": "Auriculares",
+    "ko": "헤드폰",
+    "ja": "ヘッドホン",
+    "zh-Hans": "耳机"
+  },
+  "Cap": {
+    "es": "Gorra",
+    "ko": "모자",
+    "ja": "キャップ",
+    "zh-Hans": "棒球帽"
+  },
+  "Hair bow": {
+    "es": "Lazo",
+    "ko": "리본",
+    "ja": "リボン",
+    "zh-Hans": "蝴蝶结"
+  },
+  "Crown": {
+    "es": "Corona",
+    "ko": "왕관",
+    "ja": "王冠",
+    "zh-Hans": "皇冠"
+  },
+  "Daisy": {
+    "es": "Margarita",
+    "ko": "데이지",
+    "ja": "デイジー",
+    "zh-Hans": "雏菊"
+  },
+  "No neckwear": {
+    "es": "Sin adorno",
+    "ko": "목 장식 없음",
+    "ja": "首飾りなし",
+    "zh-Hans": "无颈饰"
+  },
+  "Bow tie": {
+    "es": "Pajarita",
+    "ko": "나비넥타이",
+    "ja": "蝶ネクタイ",
+    "zh-Hans": "领结"
+  },
+  "Scarf": {
+    "es": "Bufanda",
+    "ko": "목도리",
+    "ja": "マフラー",
+    "zh-Hans": "围巾"
+  },
+  "Bandana": {
+    "es": "Pañuelo",
+    "ko": "반다나",
+    "ja": "バンダナ",
+    "zh-Hans": "方巾"
+  },
+  "Medal": {
+    "es": "Medalla",
+    "ko": "메달",
+    "ja": "メダル",
+    "zh-Hans": "奖牌"
+  },
+  "Plain": {
+    "es": "Sin adornos",
+    "ko": "기본",
+    "ja": "なし",
+    "zh-Hans": "无装饰"
+  },
+  "Blush": {
+    "es": "Rubor",
+    "ko": "볼터치",
+    "ja": "チーク",
+    "zh-Hans": "腮红"
+  },
+  "Freckles": {
+    "es": "Pecas",
+    "ko": "주근깨",
+    "ja": "そばかす",
+    "zh-Hans": "雀斑"
+  },
+  "Star cheeks": {
+    "es": "Estrellitas",
+    "ko": "별 볼터치",
+    "ja": "星のほっぺ",
+    "zh-Hans": "星星脸颊"
+  },
+  "Idle": {
+    "es": "En reposo",
+    "ko": "가만히",
+    "ja": "待機",
+    "zh-Hans": "待机"
+  },
+  "Run right": {
+    "es": "Correr a la derecha",
+    "ko": "오른쪽으로 달리기",
+    "ja": "右に走る",
+    "zh-Hans": "向右跑"
+  },
+  "Run left": {
+    "es": "Correr a la izquierda",
+    "ko": "왼쪽으로 달리기",
+    "ja": "左に走る",
+    "zh-Hans": "向左跑"
+  },
+  "Wave": {
+    "es": "Saludar",
+    "ko": "손 흔들기",
+    "ja": "手を振る",
+    "zh-Hans": "挥手"
+  },
+  "Jump": {
+    "es": "Saltar",
+    "ko": "점프",
+    "ja": "ジャンプ",
+    "zh-Hans": "跳跃"
+  },
+  "Tired": {
+    "es": "Cansado",
+    "ko": "피곤함",
+    "ja": "お疲れ",
+    "zh-Hans": "疲惫"
+  },
+  "Waiting": {
+    "es": "Esperando",
+    "ko": "기다리는 중",
+    "ja": "待っている",
+    "zh-Hans": "等待"
+  },
+  "Working": {
+    "es": "Trabajando",
+    "ko": "작업 중",
+    "ja": "作業中",
+    "zh-Hans": "工作"
+  },
+  "Review": {
+    "es": "Revisar",
+    "ko": "검토",
+    "ja": "確認",
+    "zh-Hans": "检查"
+  },
+  "Pet": {
+    "es": "Mascota",
+    "ko": "펫",
+    "ja": "ペット",
+    "zh-Hans": "宠物"
+  },
+  "Face": {
+    "es": "Cara",
+    "ko": "얼굴",
+    "ja": "顔",
+    "zh-Hans": "表情"
+  },
+  "Wear": {
+    "es": "Estilo",
+    "ko": "꾸미기",
+    "ja": "小物",
+    "zh-Hans": "装扮"
+  },
+  "Motion": {
+    "es": "Movimiento",
+    "ko": "동작",
+    "ja": "動き",
+    "zh-Hans": "动作"
+  },
+  "Icon": {
+    "es": "Icono",
+    "ko": "아이콘",
+    "ja": "アイコン",
+    "zh-Hans": "图标"
+  },
+  "Couldn’t load this pet. Import it again.": {
+    "es": "No se pudo cargar esta mascota. Impórtala de nuevo.",
+    "ko": "펫을 불러올 수 없어요. 다시 가져오세요.",
+    "ja": "ペットを読み込めません。もう一度インポートしてください。",
+    "zh-Hans": "无法加载此宠物。请重新导入。"
+  },
+  "Undo pet removal": {
+    "es": "Deshacer eliminación",
+    "ko": "펫 삭제 취소",
+    "ja": "削除を取り消す",
+    "zh-Hans": "撤销移除"
+  },
+  "Animation": {
+    "es": "Animación",
+    "ko": "애니메이션",
+    "ja": "アニメーション",
+    "zh-Hans": "动画"
+  },
+  "Animate pet": {
+    "es": "Animar mascota",
+    "ko": "펫 움직이기",
+    "ja": "ペットを動かす",
+    "zh-Hans": "宠物动画"
+  },
+  "Animations are turned off in Android.": {
+    "es": "Las animaciones están desactivadas en Android.",
+    "ko": "Android에서 애니메이션이 꺼져 있어요.",
+    "ja": "Android でアニメーションがオフになっています。",
+    "zh-Hans": "Android 动画已关闭。"
+  },
+  "Surprise me": {
+    "es": "Sorpréndeme",
+    "ko": "무작위 꾸미기",
+    "ja": "おまかせ",
+    "zh-Hans": "随机搭配"
+  },
+  "Pause animation": {
+    "es": "Pausar animación",
+    "ko": "애니메이션 일시 정지",
+    "ja": "一時停止",
+    "zh-Hans": "暂停动画"
+  },
+  "Play animation": {
+    "es": "Reproducir animación",
+    "ko": "애니메이션 재생",
+    "ja": "再生",
+    "zh-Hans": "播放动画"
+  },
+  "Shape": {
+    "es": "Forma",
+    "ko": "모양",
+    "ja": "かたち",
+    "zh-Hans": "形状"
+  },
+  "Colour": {
+    "es": "Color",
+    "ko": "색상",
+    "ja": "色",
+    "zh-Hans": "颜色"
+  },
+  "The original artwork is fixed. Choosing a detail switches to the animated cloud.": {
+    "es": "El diseño original es fijo. Elige un detalle para pasar a la nube animada.",
+    "ko": "원본 그림은 고정돼 있어요. 세부 항목을 선택하면 움직이는 구름으로 전환돼요.",
+    "ja": "元の絵は固定です。パーツを選ぶと動くくもに切り替わります。",
+    "zh-Hans": "原图是静态的。选择细节后将切换为动态云朵。"
+  },
+  "Expression": {
+    "es": "Expresión",
+    "ko": "표정",
+    "ja": "表情",
+    "zh-Hans": "神情"
+  },
+  "Cheeks": {
+    "es": "Mejillas",
+    "ko": "볼",
+    "ja": "ほっぺ",
+    "zh-Hans": "脸颊"
+  },
+  "Eyewear": {
+    "es": "Gafas",
+    "ko": "안경",
+    "ja": "メガネ",
+    "zh-Hans": "眼镜"
+  },
+  "Headwear": {
+    "es": "Cabeza",
+    "ko": "머리 장식",
+    "ja": "かぶりもの",
+    "zh-Hans": "头饰"
+  },
+  "Neckwear": {
+    "es": "Cuello",
+    "ko": "목 장식",
+    "ja": "首飾り",
+    "zh-Hans": "颈饰"
+  },
+  "Accessory colour": {
+    "es": "Color de accesorios",
+    "ko": "액세서리 색상",
+    "ja": "小物の色",
+    "zh-Hans": "配饰颜色"
+  },
+  "Remove from library": {
+    "es": "Quitar de la colección",
+    "ko": "보관함에서 삭제",
+    "ja": "ライブラリから削除",
+    "zh-Hans": "从收藏中移除"
+  },
+  "The selected animation plays on Home. Your pet reacts during a call.": {
+    "es": "La animación elegida se reproduce en Inicio. Tu mascota reacciona durante la llamada.",
+    "ko": "선택한 동작은 홈에서 재생돼요. 통화 중에는 펫이 반응해요.",
+    "ja": "ホームで選んだ動きを再生します。通話中はペットが反応します。",
+    "zh-Hans": "所选动画会在主页播放。宠物在通话中会做出反应。"
+  },
+  "App icon": {
+    "es": "Icono de la app",
+    "ko": "앱 아이콘",
+    "ja": "アプリアイコン",
+    "zh-Hans": "应用图标"
+  },
+  "The app drawer uses your pet’s shape and colour. Android may take a moment to update.": {
+    "es": "El cajón de aplicaciones usa la forma y el color de tu mascota. Android puede tardar en actualizarse.",
+    "ko": "앱 목록에 펫의 모양과 색상이 표시돼요. 반영되기까지 잠시 걸릴 수 있어요.",
+    "ja": "アプリ一覧にはペットの形と色が反映されます。更新には少し時間がかかることがあります。",
+    "zh-Hans": "应用列表将显示宠物的形状和颜色。Android 更新图标可能需要一点时间。"
+  },
+  "Imported pets and photos use the original app icon. Add an exact copy to your Home screen below.": {
+    "es": "Las fotos y mascotas importadas usan el icono original. Puedes añadir la imagen exacta a Inicio abajo.",
+    "ko": "가져온 펫과 사진에는 기본 앱 아이콘이 쓰여요. 아래에서 실제 사진을 홈 화면에 추가할 수 있어요.",
+    "ja": "インポートしたペットや写真では元のアイコンを使います。下の設定でホームに画像を追加できます。",
+    "zh-Hans": "导入的宠物和照片使用默认应用图标。可在下方将原样图标添加到主屏幕。"
+  },
+  "Match app icon": {
+    "es": "Usar mascota como icono",
+    "ko": "앱 아이콘 맞추기",
+    "ja": "アイコンを合わせる",
+    "zh-Hans": "同步应用图标"
+  },
+  "Home screen": {
+    "es": "Pantalla de inicio",
+    "ko": "홈 화면",
+    "ja": "ホーム画面",
+    "zh-Hans": "主屏幕"
+  },
+  "Your pinned shortcut will update when you save.": {
+    "es": "El acceso directo se actualizará al guardar.",
+    "ko": "저장하면 고정된 바로가기가 업데이트돼요.",
+    "ja": "保存すると固定したショートカットを更新します。",
+    "zh-Hans": "保存时会更新已固定的快捷方式。"
+  },
+  "Your launcher doesn’t support pinned shortcuts.": {
+    "es": "Tu lanzador no admite accesos directos fijados.",
+    "ko": "이 런처는 고정 바로가기를 지원하지 않아요.",
+    "ja": "このランチャーではショートカットを固定できません。",
+    "zh-Hans": "当前启动器不支持固定快捷方式。"
+  },
+  "Add a separate shortcut with this exact picture, including accessories. Android will ask when you save.": {
+    "es": "Añade un acceso directo con esta imagen y sus accesorios. Android te pedirá confirmación al guardar.",
+    "ko": "액세서리를 포함한 이 모습 그대로 별도 바로가기를 추가해요. 저장할 때 Android가 확인을 요청해요.",
+    "ja": "小物を含むこの画像で別のショートカットを追加します。保存時に Android の確認画面が開きます。",
+    "zh-Hans": "添加单独的快捷方式，完整保留图片和配饰。保存时 Android 会请求确认。"
+  },
+  "Add Home screen shortcut": {
+    "es": "Añadir acceso directo a Inicio",
+    "ko": "홈 화면에 바로가기 추가",
+    "ja": "ホーム画面に追加",
+    "zh-Hans": "添加主屏幕快捷方式"
+  },
+  "Icons are still images. Changing your app icon can move it on some launchers.": {
+    "es": "Los iconos son estáticos. Algunos lanzadores pueden moverlos al cambiar de icono.",
+    "ko": "아이콘은 정지 이미지예요. 일부 런처에서는 아이콘 위치가 바뀔 수 있어요.",
+    "ja": "アイコンは静止画です。ランチャーによっては変更時に位置が変わることがあります。",
+    "zh-Hans": "图标为静态图片。更改图标可能会导致某些启动器移动图标位置。"
+  },
+  "Picture saved. Android couldn’t change the app icon.": {
+    "es": "Imagen guardada. Android no pudo cambiar el icono.",
+    "ko": "그림을 저장했지만 Android에서 앱 아이콘을 변경하지 못했어요.",
+    "ja": "画像を保存しました。アプリのアイコンを変更できませんでした。",
+    "zh-Hans": "图片已保存。Android 无法更改应用图标。"
+  },
+  "Picture saved. Android couldn’t update the shortcut.": {
+    "es": "Imagen guardada. Android no pudo actualizar el acceso directo.",
+    "ko": "그림을 저장했지만 Android에서 바로가기를 업데이트하지 못했어요.",
+    "ja": "画像を保存しました。ショートカットを更新できませんでした。",
+    "zh-Hans": "图片已保存。Android 无法更新快捷方式。"
+  },
   "Continuous standby": {
     "es": "Espera continua",
     "ko": "계속 대기",

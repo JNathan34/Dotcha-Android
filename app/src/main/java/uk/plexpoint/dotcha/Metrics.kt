@@ -21,7 +21,10 @@ data class CallMetric(
     val source: Trigger, val started: Long = nowMs(), val date: Long = System.currentTimeMillis(),
     val audioReady: Long? = null, val connected: Long? = null, val first: Long? = null,
     val estimated: Long? = null, val recoveries: Int = 0, val background: Boolean = false,
-    val bluetooth: Boolean = false, val clean: Boolean = false, val automatic: Boolean = false, val end: Long? = null
+    val bluetooth: Boolean = false, val clean: Boolean = false, val automatic: Boolean = false, val end: Long? = null,
+    val sessionReady: Long? = null, val cleanupTime: Long? = null, val stalled: Boolean = false,
+    val failedAt: CallPhase? = null, val finishing: Boolean = false, val hangupTime: Long? = null,
+    val createTime: Long? = null, val attachTime: Long? = null, val routeTime: Long? = null
 )
 data class CameraMetric(
     val mode: CaptureMode, val duration: Long?, val network: String, val size: Int,
@@ -84,9 +87,16 @@ class Metrics(context: Context) {
         if (photos.firstOrNull()?.status == "In progress") photos[0] = transform(photos[0])
     }
     fun capture(value: CameraMetric) { camera.prepend(value, 100) }
-    fun endCall(clean: Boolean) {
-        current?.let { calls.prepend(it.copy(clean = clean, end = nowMs()), 10) }
+    fun endCall(clean: Boolean, finishing: Boolean = false): CallMetric? {
+        val entry = current?.copy(clean = clean, end = nowMs(), finishing = finishing)
+        entry?.let { calls.prepend(it, 10) }
         current = null
+        return entry
+    }
+    fun confirmed(entry: CallMetric?, clean: Boolean) {
+        val index = calls.indexOfFirst { it === entry }
+        if (entry == null || index < 0) return
+        calls[index] = entry.copy(clean = clean, finishing = false, hangupTime = nowMs() - (entry.end ?: nowMs()))
     }
     fun audio(time: Long, estimated: Boolean = false) {
         current?.let { call ->

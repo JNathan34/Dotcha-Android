@@ -68,7 +68,11 @@ class ShortcutActivity : android.app.Activity() {
     }
 }
 
-class MainActivity : ComponentActivity() {
+// .MainActivity remains the launcher's default alias for phones upgrading
+// from 1.0.5. Use the concrete class for every internal, always-on intent.
+typealias MainActivity = DotchaActivity
+
+class DotchaActivity : ComponentActivity() {
     val model get() = (application as DotchaApp).model
     private val permissions = Mutex()
     private var androidResult: CancellableContinuation<Boolean>? = null

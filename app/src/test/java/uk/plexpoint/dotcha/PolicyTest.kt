@@ -111,12 +111,32 @@ class PolicyTest {
                     assertEquals(RemoteKey.Next, key)
                     assertTrue(valid && !playing)
                 }
-                if (state == RemoteState.Calling && key in setOf(RemoteKey.Next, RemoteKey.Stop, RemoteKey.Pause, RemoteKey.Toggle))
+                if (state == RemoteState.Calling && key in setOf(RemoteKey.Next, RemoteKey.Stop, RemoteKey.Pause, RemoteKey.Toggle, RemoteKey.Play))
                     assertEquals(RemoteEffect.End, effect)
                 if (state == RemoteState.Ready && (!valid || playing)) assertEquals(RemoteEffect.Disarm, effect)
             }
         assertEquals(1, triggers)
         assertEquals(RemoteEffect.ChangeMode, RemotePolicy.effect(RemoteKey.Previous, RemoteState.Ready, true, false))
+        assertEquals(RemoteEffect.Ignore, RemotePolicy.effect(RemoteKey.Play, RemoteState.Calling, false, false, live = false))
+    }
+
+    @Test fun redialRequiresANewNextCommandAndTheSameGlassesAndAccount() {
+        val dot = Dot("space", "dot", "thread", "Name")
+        val pair = Binding("pair", "audio")
+        val device = GlassesInfo("pair", "name", linked = true, worn = true)
+        val handoff = RemoteHandoff(dot, pair, 100L)
+        assertTrue(handoff.valid(101L, dot, device, pair.key))
+        for (key in RemoteKey.entries - RemoteKey.Next) assertFalse(handoff.request(key))
+        assertFalse(handoff.queued)
+        assertTrue(handoff.request(RemoteKey.Next))
+        assertFalse(handoff.request(RemoteKey.Next))
+        assertFalse(handoff.valid(4100L, dot, device, pair.key))
+        assertFalse(handoff.valid(1L, dot, device, pair.key))
+        assertFalse(handoff.valid(500L, dot.copy(thread = "other"), device, pair.key))
+        assertFalse(handoff.valid(500L, dot, device.copy(worn = false), pair.key))
+        assertFalse(handoff.valid(500L, dot, device.copy(id = "other"), pair.key))
+        assertFalse(handoff.valid(500L, dot, device, null))
+        assertFalse(handoff.valid(500L, dot, device, Binding("pair", "other").key))
     }
 
     @Test fun manualOffDisableAndOneCallSemantics() {

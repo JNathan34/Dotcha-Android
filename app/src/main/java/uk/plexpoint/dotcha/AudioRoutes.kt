@@ -39,9 +39,7 @@ class AudioRoutes(private val app: Context, private val interrupted: () -> Unit)
     private var player: MediaPlayer? = null
     private var cueUntil = 0L
     private var previousMode = AudioManager.MODE_NORMAL
-    private val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
-        .setAudioAttributes(voice).setAcceptsDelayedFocusGain(false)
-        .setOnAudioFocusChangeListener { if (active && it < 0) interrupted() }.build()
+    private var focus: AudioFocusRequest? = null
     var route by mutableStateOf<Route?>(null)
         private set
     var devices by mutableStateOf<List<Route>>(emptyList())
@@ -89,14 +87,20 @@ class AudioRoutes(private val app: Context, private val interrupted: () -> Unit)
 
     suspend fun begin(device: GlassesInfo, required: Binding?, known: String?) {
         if (!permitted) throw Failure("Check microphone access.")
+        // Late LOSS callbacks for a released call must not cancel its successor.
+        lateinit var request: AudioFocusRequest
+        request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            .setAudioAttributes(voice).setAcceptsDelayedFocusGain(false)
+            .setOnAudioFocusChangeListener { if (focus === request && it < 0) interrupted() }.build()
         if (manager.requestAudioFocus(request) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
             throw Failure("Another app started using audio.")
+        focus = request
         active = true
         silence()
         previousMode = manager.mode
         manager.mode = AudioManager.MODE_IN_COMMUNICATION
         val mediaOutput = mediaRoute()
-        val candidate = available().firstOrNull {
+        fun candidate() = available().firstOrNull {
             val current = route(it)
             val paired = binding(device, current, known)
             if (required != null) paired == required
@@ -104,16 +108,24 @@ class AudioRoutes(private val app: Context, private val interrupted: () -> Unit)
                 (current.address.isNotEmpty() && current.address == mediaOutput.address ||
                     namesMatch(current.name, mediaOutput.name))))
         }
-        if (candidate != null) manager.setCommunicationDevice(candidate)
-        else if (required == null) available().firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+        val output = candidate()
+        var selected = output?.takeIf { manager.setCommunicationDevice(it) }?.id
+        if (output == null && required == null) available().firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
             ?.let { manager.setCommunicationDevice(it) }
         refresh()
-        if (required != null || candidate != null) {
+        if (required != null || output != null) {
             val connected = withTimeoutOrNull(6500) {
                 while (true) {
                     refresh()
                     if (route?.bluetooth == true && (required == null || binding(device, route, known) == required)) break
-                    delay(100)
+                    // SCO often disappears briefly after a quick redial. Request
+                    // the matching device when Android actually offers it again.
+                    if (required != null) {
+                        val next = candidate()
+                        if (next == null) selected = null
+                        else if (next.id != selected && manager.setCommunicationDevice(next)) selected = next.id
+                    }
+                    delay(80)
                 }
                 true
             }
@@ -166,7 +178,9 @@ class AudioRoutes(private val app: Context, private val interrupted: () -> Unit)
         silence()
         runCatching { manager.clearCommunicationDevice() }
         runCatching { manager.mode = if (previousMode == AudioManager.MODE_IN_COMMUNICATION) AudioManager.MODE_NORMAL else previousMode }
-        manager.abandonAudioFocusRequest(request)
+        val previous = focus
+        focus = null
+        if (previous != null) runCatching { manager.abandonAudioFocusRequest(previous) }
         route = null
         devices = emptyList()
     }

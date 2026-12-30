@@ -16,6 +16,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import java.text.DateFormat
 import java.util.Date
 
@@ -179,10 +181,16 @@ private fun SettingsPanel(m: Dotcha) {
         }
     }
     Section(tr("Glasses remote"), tr("Once ready, Dotcha stays in Active apps when you swipe it away from Recents.") +
-        " " + tr("Standby keeps the mic and camera off. Turn off Glasses remote to stop it.")) {
+        " " + tr("Standby keeps the mic and camera off. Turn off Glasses remote to stop it.") +
+        " " + tr("Hide the standby notification in Android settings. Call controls stay separate.")) {
         DurationPicker(m)
         DividerLine()
         ToggleLine(tr("Quieter standby tone"), o.quiet) { m.edit(o.copy(quiet = it)) }
+        DividerLine()
+        var shown by remember { mutableStateOf(CallChannels.visible(m.app)) }
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { shown = CallChannels.visible(m.app) }
+        RowAction(tr("Standby notification"), Modifier.testTag("standbyNotifications"), Symbol.External,
+            value = tr(if (shown) "On" else "Off")) { m.openStandbyNotification() }
     }
     Section(tr("Auto-connect glasses")) {
         ToggleLine(tr("Auto-connect glasses"), o.autoConnect,

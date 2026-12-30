@@ -31,14 +31,10 @@
         <meta-data android:name="com.meta.wearable.mwdat.CLIENT_TOKEN" android:value="${datClientToken}" />
         <meta-data android:name="com.meta.wearable.mwdat.ANALYTICS_OPT_OUT" android:value="true" />
         <activity
-            android:name=".MainActivity"
+            android:name=".DotchaActivity"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize"
             android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -46,6 +42,851 @@
                 <data android:scheme="dotglasses" />
             </intent-filter>
         </activity>
+        <!-- Keep the original component name for upgrades. Only launcher aliases
+             switch. Deep links, foreground service and shortcut intents target
+             the always-enabled activity above. -->
+        <activity-alias android:name=".MainActivity" android:targetActivity=".DotchaActivity"
+            android:enabled="true" android:exported="true" android:icon="@mipmap/ic_launcher">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <!-- BEGIN PET ALIASES -->
+        <activity-alias android:name=".icons.pet_bear_coral" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_bear_coral" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_bear_graphite" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_bear_graphite" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_bear_lemon" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_bear_lemon" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_bear_lilac" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_bear_lilac" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_bear_mint" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_bear_mint" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_bear_original" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_bear_original" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_bear_peach" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_bear_peach" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_bear_rose" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_bear_rose" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_bear_sky" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_bear_sky" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_bear_teal" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_bear_teal" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_bun_coral" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_bun_coral" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_bun_graphite" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_bun_graphite" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_bun_lemon" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_bun_lemon" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_bun_lilac" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_bun_lilac" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_bun_mint" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_bun_mint" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_bun_original" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_bun_original" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_bun_peach" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_bun_peach" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_bun_rose" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_bun_rose" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_bun_sky" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_bun_sky" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_bun_teal" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_bun_teal" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_chip_coral" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_chip_coral" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_chip_graphite" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_chip_graphite" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_chip_lemon" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_chip_lemon" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_chip_lilac" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_chip_lilac" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_chip_mint" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_chip_mint" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_chip_original" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_chip_original" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_chip_peach" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_chip_peach" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_chip_rose" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_chip_rose" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_chip_sky" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_chip_sky" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_chip_teal" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_chip_teal" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_classic_coral" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_classic_coral" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_classic_graphite" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_classic_graphite" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_classic_lemon" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_classic_lemon" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_classic_lilac" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_classic_lilac" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_classic_mint" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_classic_mint" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_classic_peach" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_classic_peach" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_classic_rose" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_classic_rose" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_classic_sky" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_classic_sky" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_classic_teal" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_classic_teal" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_cloud_coral" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_cloud_coral" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_cloud_graphite" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_cloud_graphite" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_cloud_lemon" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_cloud_lemon" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_cloud_lilac" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_cloud_lilac" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_cloud_mint" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_cloud_mint" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_cloud_original" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_cloud_original" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_cloud_peach" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_cloud_peach" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_cloud_rose" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_cloud_rose" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_cloud_sky" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_cloud_sky" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_cloud_teal" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_cloud_teal" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_kitten_coral" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_kitten_coral" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_kitten_graphite" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_kitten_graphite" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_kitten_lemon" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_kitten_lemon" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_kitten_lilac" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_kitten_lilac" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_kitten_mint" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_kitten_mint" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_kitten_original" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_kitten_original" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_kitten_peach" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_kitten_peach" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_kitten_rose" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_kitten_rose" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_kitten_sky" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_kitten_sky" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_kitten_teal" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_kitten_teal" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_mochi_coral" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_mochi_coral" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_mochi_graphite" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_mochi_graphite" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_mochi_lemon" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_mochi_lemon" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_mochi_lilac" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_mochi_lilac" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_mochi_mint" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_mochi_mint" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_mochi_original" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_mochi_original" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_mochi_peach" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_mochi_peach" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_mochi_rose" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_mochi_rose" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_mochi_sky" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_mochi_sky" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_mochi_teal" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_mochi_teal" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_moss_coral" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_moss_coral" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_moss_graphite" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_moss_graphite" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_moss_lemon" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_moss_lemon" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_moss_lilac" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_moss_lilac" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_moss_mint" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_moss_mint" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_moss_original" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_moss_original" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_moss_peach" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_moss_peach" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_moss_rose" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_moss_rose" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_moss_sky" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_moss_sky" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_moss_teal" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_moss_teal" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_moth_coral" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_moth_coral" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_moth_graphite" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_moth_graphite" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_moth_lemon" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_moth_lemon" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_moth_lilac" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_moth_lilac" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_moth_mint" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_moth_mint" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_moth_original" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_moth_original" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_moth_peach" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_moth_peach" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_moth_rose" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_moth_rose" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_moth_sky" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_moth_sky" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_moth_teal" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_moth_teal" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_orbit_coral" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_orbit_coral" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_orbit_graphite" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_orbit_graphite" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_orbit_lemon" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_orbit_lemon" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_orbit_lilac" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_orbit_lilac" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_orbit_mint" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_orbit_mint" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_orbit_original" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_orbit_original" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_orbit_peach" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_orbit_peach" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_orbit_rose" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_orbit_rose" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_orbit_sky" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_orbit_sky" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_orbit_teal" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_orbit_teal" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_sprout_coral" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_sprout_coral" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_sprout_graphite" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_sprout_graphite" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_sprout_lemon" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_sprout_lemon" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_sprout_lilac" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_sprout_lilac" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_sprout_mint" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_sprout_mint" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_sprout_original" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_sprout_original" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_sprout_peach" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_sprout_peach" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_sprout_rose" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_sprout_rose" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_sprout_sky" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_sprout_sky" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_sprout_teal" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_sprout_teal" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_star_coral" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_star_coral" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_star_graphite" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_star_graphite" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_star_lemon" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_star_lemon" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_star_lilac" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_star_lilac" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_star_mint" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_star_mint" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_star_original" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_star_original" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_star_peach" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_star_peach" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_star_rose" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_star_rose" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_star_sky" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_star_sky" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icons.pet_star_teal" android:targetActivity=".DotchaActivity"
+            android:icon="@mipmap/pet_star_teal" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <!-- END PET ALIASES -->
         <activity android:name=".ShortcutActivity" android:exported="false" android:noHistory="true" />
         <!-- The service belongs to an enabled glasses remote or a call, independent of Recents. -->
         <service android:name=".CallService" android:exported="false" android:stopWithTask="false"

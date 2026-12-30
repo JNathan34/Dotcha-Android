@@ -9,7 +9,7 @@ $ErrorActionPreference = 'Stop'
 if (!$Sdk) { $Sdk = Join-Path $env:LOCALAPPDATA 'Android\Sdk' }
 if (!$env:JAVA_HOME) { $env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr' }
 if (!$Apk) {
-    $name = 'Dotcha-1.0.5-S24-Ultra.apk'
+    $name = 'Dotcha-1.0.6-S24-Ultra.apk'
     $Apk = Join-Path $PSScriptRoot $name
     if (!(Test-Path -LiteralPath $Apk)) { $Apk = Join-Path $PSScriptRoot "..\dist\$name" }
 }
@@ -66,6 +66,6 @@ $install = Invoke-DotchaDeviceCommand @('install','-r',$Apk)
 if ($install -notmatch '(?m)^Success\s*$') { throw "Install did not finish. $install" }
 $location = Invoke-DotchaDeviceCommand @('shell','pm','path','uk.plexpoint.dotcha')
 if ($location -notmatch '^package:') { throw 'Android did not report an installed Dotcha package.' }
-$launch = Invoke-DotchaDeviceCommand @('shell','am','start','-W','-n','uk.plexpoint.dotcha/.MainActivity')
+$launch = Invoke-DotchaDeviceCommand @('shell','am','start','-W','-a','android.intent.action.MAIN','-c','android.intent.category.LAUNCHER','-p','uk.plexpoint.dotcha')
 if ($launch -notmatch '(?m)^Status:\s+ok\s*$') { throw "Dotcha installed, but Android did not confirm launch. $launch" }
 Write-Output 'Dotcha installed. Android confirmed launch. Complete the consent steps on the phone.'

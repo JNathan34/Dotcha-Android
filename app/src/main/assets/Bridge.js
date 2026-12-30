@@ -19,6 +19,9 @@
             if (!/^[a-f0-9-]{36}$/.test(request.id)) return;
             id = request.id;
             const { type, action, target, callID, offer, operation, payload } = request;
+            // A local round trip checks that the isolated document is running before
+            // any dial. It must never touch the session, the camera or the network.
+            if (type === "probe" && action === "ready") return out(id, {ok:true});
             const result = type === "signal" ? await signal(action, target, callID, offer)
                 : type === "visual" ? await visual(action, target, operation, payload)
                 : { error: "format" };

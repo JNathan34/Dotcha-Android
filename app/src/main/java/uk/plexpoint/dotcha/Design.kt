@@ -89,11 +89,13 @@ fun Note(text: String, modifier: Modifier = Modifier, center: Boolean = false, s
 enum class Symbol {
     Glasses, Gear, Camera, Person, Mic, Muted, Call, HangUp, Close, Settings, Check, More, Wave, Ear,
     Chevron, Back, Mode, External, Photo, Stop, Save, Speaker, Bluetooth, Bars, Retry, Play, Clock, Bolt, Info, Trash,
-    Edit, Minus, Plus, Up, Down, Share, Video, Rotate
+    Edit, Minus, Plus, Up, Down, Share, Video, Rotate, Shuffle, Pause
 }
 
 // Small single-colour glyphs matching the weight of the original controls. All use a 24pt grid.
 private fun lineFor(symbol: Symbol) = when (symbol) {
+    Symbol.Pause -> "M8 5V19M16 5V19"
+    Symbol.Shuffle -> "M3 6H6C11 6 13 18 18 18H21M3 18H6Q8 18 10 15M14 9Q16 6 18 6H21M18 3L21 6L18 9M18 15L21 18L18 21"
     Symbol.Share -> "M12 15V2M7.5 6.5L12 2L16.5 6.5M7.5 10H5Q3 10 3 12V20Q3 22 5 22H19Q21 22 21 20V12Q21 10 19 10H16.5"
     Symbol.Video -> "M4 5H13Q15 5 15 7V17Q15 19 13 19H4Q2 19 2 17V7Q2 5 4 5ZM15 10L22 6V18L15 14"
     Symbol.Rotate -> "M9 3H4V8 M4 3Q20 3 20 14 M4 12H14V22H4Z"
@@ -164,10 +166,15 @@ fun Glyph(symbol: Symbol, modifier: Modifier = Modifier, size: Dp = 21.dp, tint:
 }
 
 @Composable
-fun Avatar(size: Dp, modifier: Modifier = Modifier) {
+fun Avatar(size: Dp, modifier: Modifier = Modifier, motion: Boolean = false,
+           voice: Float = 0f, greeting: Int = 0) {
     val picture = LocalPicture.current
     if (picture.photo != null) {
         CroppedPicture(picture, modifier.size(size))
+        return
+    }
+    if (picture.canMove) {
+        AnimatedPet(picture, modifier.size(size), motion, voice, greeting)
         return
     }
     val art = painterResource(R.drawable.dot_avatar)

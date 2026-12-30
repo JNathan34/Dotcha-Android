@@ -15,7 +15,7 @@ files = [
 ]
 extensions = {
     "app/src": {".kt", ".xml", ".png", ".js", ".json", ".txt", ".wav", ".mp4", ".zip"},
-    "docs": {".md", ".png"},
+    "docs": {".md", ".png", ".gif"},
     "tests": {".mjs"},
     "tools": {".py", ".ps1"},
 }
@@ -48,7 +48,7 @@ def main():
             info = ZipInfo(prefix + name)
             info.create_system = 3
             info.external_attr = (0o100755 if name == "gradlew" else 0o100644) << 16
-            info.compress_type = ZIP_STORED if file.suffix in {".jar", ".mp4", ".png", ".zip"} else ZIP_DEFLATED
+            info.compress_type = ZIP_STORED if file.suffix in {".gif", ".jar", ".mp4", ".png", ".zip"} else ZIP_DEFLATED
             z.writestr(info, file.read_bytes())
     with ZipFile(dest) as z:
         if z.testzip() or len(z.namelist()) != len(items):

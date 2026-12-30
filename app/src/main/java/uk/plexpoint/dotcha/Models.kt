@@ -114,7 +114,8 @@ enum class Page { Home, Login, Choose, Options, Camera, SavedPhoto, Gallery, Cal
 enum class Sheet { Settings, Connection, Stats, Recovery, Guide, Calls, Tones, Output, Updates, Picture }
 enum class Dialog { Disconnect, HandsFree, AutoHandsFree, Voice, Unregister, ClearHistory, ClearCalls, Register, Permission }
 enum class CallPhase(val title: String) {
-    Idle("Ready to call"), Cleanup("Closing previous call"), Audio("Preparing audio"),
+    Idle("Ready to call"), Starting("Starting call"), Session("Checking ChatGPT connection"),
+    Resume("Tap to resume call setup"), Cleanup("Closing previous call"), Audio("Preparing audio"),
     Create("Connecting to Dot"), Attach("Waiting for Dot"), Negotiating("Connecting audio"),
     Live("In call"), Recovering("Reconnecting"), Ending("Ending call")
 }

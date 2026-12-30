@@ -1,7 +1,7 @@
 package uk.plexpoint.dotcha
 
 import kotlinx.coroutines.*
-import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.*
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.IOException
@@ -64,6 +64,235 @@ class HandshakeTest {
     private val reports = mutableListOf<String>()
     private val journal = Ledger(otherAccount, old, otherDot)
     private val call = Handshake(dot, api, journal, { phases += it }, { reports += it })
+
+    @Test fun bluetoothSetupPreflightAndMutedOfferOverlapButAllMustPass() = runTest {
+        val previous = PreviousCalls(api, journal)
+        api.stop = { delay(1000L) }
+        peer.offerDelay = 900
+        val events = mutableListOf<String>()
+        call.prepare(this, { delay(1500L); events += "routed" }, {
+            delay(200L)
+            call.cleanup(previous)
+            events += "checked"
+        }, { events += "verified" }) { peer }
+        assertEquals(listOf("checked", "routed", "verified"), events)
+        assertEquals(listOf("stop rtc_old", "create", "attach rtc_new"), api.events)
+        assertEquals(1500L, testScheduler.currentTime)
+        assertTrue(call.finishLater(this, previous)!!.await().isSuccess)
+    }
+
+    @Test fun routeLostDuringParallelPreparationBlocksAllocation() = runTest {
+        peer.offerDelay = 200
+        val result = runCatching {
+            call.prepare(this, { delay(250) }, { delay(300) }, { throw Failure("lost") }) { peer }
+        }
+        assertEquals("lost", result.exceptionOrNull()?.message)
+        assertTrue(api.events.isEmpty())
+        assertNull(call.finishLater(this, PreviousCalls(api, journal)))
+    }
+
+    @Test fun quickRedialWaitsForOneStopWithoutKeepingFirstCallOpen() = runTest {
+        val previous = PreviousCalls(api, journal)
+        journal.rows = emptyList()
+        call.connect(peer, this)
+        api.stop = { delay(3600L) }
+        val ended = call.finishLater(this, previous)!!
+        assertEquals(0L, testScheduler.currentTime)
+        advanceTimeBy(420L)
+        assertTrue(ended.isActive)
+        previous.foreground(this, dot)
+        val next = Handshake(dot, api, journal, {}, {})
+        api.allocate = { Answer("rtc_second", audio) }
+        next.prepare(this, { delay(1400L) }, { next.cleanup(previous) }, {}) { Peer() }
+        assertEquals(3600L, testScheduler.currentTime)
+        assertTrue(ended.await().getOrThrow().isEmpty())
+        assertEquals(listOf("create", "attach rtc_new", "stop rtc_new", "create", "attach rtc_second"), api.events)
+        assertEquals("rtc_second", journal.rows.single().id)
+        assertTrue(next.finish())
+    }
+
+    @Test fun cancelledCreateReturnsControlImmediatelyAndLateAllocationCanOnlyBeStopped() = runTest {
+        val previous = PreviousCalls(api, journal)
+        journal.rows = emptyList()
+        api.allocate = { delay(3900L); Answer(current.id, audio) }
+        val attempt = launch { call.connect(peer, this@runTest) }
+        runCurrent()
+        attempt.cancelAndJoin()
+        val cleanup = call.finishLater(this, previous)!!
+        assertEquals(0L, testScheduler.currentTime)
+        assertTrue(cleanup.isActive)
+        assertTrue(journal.rows.isEmpty())
+        api.allocate = { Answer("rtc_again", audio) }
+        val next = Handshake(dot, api, journal, {}, {})
+        next.cleanup(previous)
+        next.connect(Peer(), this)
+        assertTrue(cleanup.await().getOrThrow().isEmpty())
+        assertNull(peer.answer)
+        assertEquals(listOf("create", "stop rtc_new", "create", "attach rtc_again"), api.events)
+        assertTrue(next.finish())
+    }
+
+    @Test fun cancelledRedialDoesNotCancelOrDuplicateTheFirstStop() = runTest {
+        val previous = PreviousCalls(api, journal)
+        journal.rows = emptyList()
+        call.connect(peer, this)
+        api.stop = { delay(2400) }
+        val cleanup = call.finishLater(this, previous)!!
+        val next = Handshake(dot, api, journal, {}, {})
+        val redial = launch { next.cleanup(previous); next.connect(Peer(), this) }
+        advanceTimeBy(1000L)
+        redial.cancelAndJoin()
+        assertNull(next.finishLater(this, previous))
+        assertTrue(cleanup.await().getOrThrow().isEmpty())
+        assertTrue(journal.rows.isEmpty())
+        assertEquals(listOf("create", "attach rtc_new", "stop rtc_new"), api.events)
+    }
+
+    @Test fun hangingLateAllocationDoesNotDialAfterDeadlineOrRecreateDataAfterSignOut() = runTest {
+        val previous = PreviousCalls(api, journal)
+        journal.rows = emptyList()
+        api.allocate = { delay(18000L); Answer(current.id, audio) }
+        val attempt = launch { call.connect(peer, this@runTest) }
+        runCurrent()
+        attempt.cancelAndJoin()
+        call.finishLater(this, previous)
+        val next = Handshake(dot, api, journal, {}, {})
+        val result = runCatching { next.cleanup(previous); next.connect(Peer(), this) }
+        assertEquals("cleanup", (result.exceptionOrNull() as Failure).kind)
+        assertEquals(8000L, testScheduler.currentTime)
+        previous.cancel()
+        advanceUntilIdle()
+        assertTrue(journal.rows.isEmpty())
+        assertTrue(journal.writes.isEmpty())
+        assertEquals(listOf("create"), api.events)
+    }
+
+    @Test fun stalledStopCannotStartDelayedRedial() = runTest {
+        val previous = PreviousCalls(api, journal)
+        journal.rows = emptyList()
+        call.connect(peer, this)
+        api.stop = { delay(50000L) }
+        val cleanup = call.finishLater(this, previous)!!
+        advanceTimeBy(500L)
+        val next = Handshake(dot, api, journal, {}, {})
+        val failure = runCatching { next.cleanup(previous); next.connect(Peer(), this) }
+        assertTrue(failure.exceptionOrNull() is Failure)
+        assertTrue(cleanup.await().isFailure)
+        assertEquals(8000L, testScheduler.currentTime)
+        assertEquals(current, journal.rows.single())
+        assertEquals(listOf("create", "attach rtc_new", "stop rtc_new"), api.events)
+    }
+
+    @Test fun restoreClosesOnlyPendingCallBeforeRemoteDialWithoutStartingAudio() = runTest {
+        val previous = PreviousCalls(api, journal)
+        previous.foreground(this, dot)
+        advanceUntilIdle()
+        assertEquals(listOf("stop rtc_old"), api.events)
+        assertEquals(listOf(otherAccount, otherDot), journal.rows)
+        call.cleanup(previous)
+        assertTrue(phases.isEmpty())
+        call.connect(peer)
+        assertTrue(call.finish())
+        assertEquals(listOf("stop rtc_old", "create", "attach rtc_new", "stop rtc_new"), api.events)
+    }
+
+    @Test fun dialDuringRestoredHangupSharesItsDeadlineAndDoesNotDoublePost() = runTest {
+        val previous = PreviousCalls(api, journal)
+        api.stop = { if (it == old.id) delay(3700L) }
+        previous.foreground(this, dot)
+        advanceTimeBy(1000L)
+        previous.foreground(this, dot)
+        call.cleanup(previous)
+        assertEquals(3700L, testScheduler.currentTime)
+        assertEquals(listOf(CallPhase.Cleanup), phases)
+        call.connect(peer)
+        assertTrue(call.finish())
+        assertEquals(1, api.events.count { it == "stop rtc_old" })
+    }
+
+    @Test fun foregroundConflictIsRetiredAfterAttachAndNeverBefore() = runTest {
+        val previous = PreviousCalls(api, journal)
+        api.stop = { if (it == old.id) throw StopConflict() }
+        previous.foreground(this, dot)
+        advanceUntilIdle()
+        call.cleanup(previous)
+        assertTrue(old in journal.rows)
+        assertTrue(phases.isEmpty())
+        assertEquals(listOf("stop rtc_old"), api.events)
+        call.connect(peer)
+        assertFalse(old in journal.rows)
+        assertTrue(call.finish())
+    }
+
+    @Test fun signOutCancelsRestoredStopWithoutRepopulatingJournal() = runTest {
+        val previous = PreviousCalls(api, journal)
+        api.stop = { withContext(NonCancellable) { delay(1000L) } }
+        previous.foreground(this, dot)
+        runCurrent()
+        previous.cancel()
+        journal.write(emptyList())
+        advanceUntilIdle()
+        assertTrue(journal.rows.isEmpty())
+        assertEquals(1, journal.writes.size)
+        assertEquals(listOf("stop rtc_old"), api.events)
+    }
+
+    @Test fun ordinaryDialNeverDisplaysPreviousCallAndIgnoresForeignReferences() = runTest {
+        journal.rows = listOf(otherAccount, otherDot)
+        call.cleanup()
+        assertTrue(phases.isEmpty())
+        call.connect(peer)
+        assertFalse(CallPhase.Cleanup in phases)
+        assertEquals(listOf("create", "attach rtc_new"), api.events)
+        assertTrue(call.finish())
+        assertEquals(listOf(otherAccount, otherDot), journal.rows)
+    }
+
+    @Test fun cleanupHasOneDeadlineAcrossOldCallsAndKeepsOnlyUnconfirmedIds() = runTest {
+        val second = old.copy(id = "rtc_interrupted")
+        journal.rows = listOf(otherAccount, old, second)
+        api.stop = { delay(5200L) }
+        val error = runCatching { call.cleanup(); call.connect(peer) }.exceptionOrNull()
+        assertEquals("cleanup", (error as Failure).kind)
+        assertEquals(8000L, testScheduler.currentTime)
+        assertEquals(listOf(otherAccount, second), journal.rows)
+        assertEquals(listOf("stop rtc_old", "stop rtc_interrupted"), api.events)
+    }
+
+    @Test fun slowDocumentCanRecoverWithoutReplayingTheCall() = runTest {
+        var attempts = 0
+        var slow = 0
+        checkCallChannel({ if (++attempts == 1) awaitCancellation() }, { slow++ })
+        call.cleanup()
+        call.connect(peer)
+        assertEquals(1, slow)
+        assertEquals(2000L, testScheduler.currentTime)
+        assertEquals(1, api.events.count { it == "create" })
+        assertTrue(call.finish())
+    }
+
+    @Test fun suspendedDocumentNeverSendsADeferredDialOrStop() = runTest {
+        val error = runCatching {
+            checkCallChannel({ awaitCancellation() }, {})
+            call.cleanup()
+            call.connect(peer)
+        }.exceptionOrNull()
+        assertEquals("channel", (error as Failure).kind)
+        assertEquals(10000L, testScheduler.currentTime)
+        assertTrue(api.events.isEmpty())
+        assertTrue(old in journal.rows)
+    }
+
+    @Test fun hangupDuringChannelCheckCancelsBothProbeAndDial() = runTest {
+        val task = launch {
+            checkCallChannel({ delay(3000L) }, {})
+            call.cleanup()
+            call.connect(peer)
+        }
+        delay(2300L)
+        task.cancelAndJoin()
+        assertTrue(api.events.isEmpty())
+    }
 
     @Test fun oneExplicitDialCleansOnlyItsOwnPreviouslyAllocatedCalls() = runTest {
         call.cleanup()

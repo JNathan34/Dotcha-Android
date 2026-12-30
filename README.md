@@ -15,7 +15,9 @@
 **Galaxy S24 Ultra · Android 13+ · ARM64**<br>
 This native Kotlin and Jetpack Compose port of [incago/Dotcha, iOS build 51](https://github.com/incago/Dotcha/tree/93fa7a84f8a3d1317cac06365f08a346384fbed5) runs alongside Meta AI. Pair your glasses there, then try the standalone camera in Dotcha before signing into ChatGPT.
 
-> **New in 1.0.5** · Record video, shoot full-resolution photos from the viewfinder and open [Gallery](docs/INSTALL.md#camera-and-gallery) from Home. Tap the pencil to personalise your Dot. With [Glasses remote](docs/INSTALL.md#use-the-glasses-controls) ready, you can swipe away Dotcha in Recents and keep standby running.
+> **New in 1.0.6** · [Call again after hanging up](docs/INSTALL.md#make-a-call) without waiting for the standby tone. Hide the standby notification separately from call controls. [Dress your Dot](docs/INSTALL.md#personalise-your-dot), import custom ChatGPT or Codex pets and match your app icon to a built-in shape and colour.
+
+<p align="center"><img src="docs/screens/pets.gif" width="560" alt="Animated previews of the kitten, cloud and pixel moth drawn by Dotcha"></p>
 >
 > **Update** in **Settings → App updates → Check now**. [Sign-in help](docs/INSTALL.md#sign-in-to-chatgpt) · [Meta AI setup](docs/INSTALL.md#let-meta-ai-connect-dotcha)
 
@@ -31,7 +33,7 @@ This native Kotlin and Jetpack Compose port of [incago/Dotcha, iOS build 51](htt
 
 | Personalise your Dot | Gallery | Settings |
 | --- | --- | --- |
-| <img src="docs/screens/picture.png" width="242" alt="Dot picture editor with the Sky preset"> | <img src="docs/screens/gallery.png" width="242" alt="Gallery filters and an unsaved photo ready to review"> | <img src="docs/screens/settings.png" width="242" alt="Settings with glasses and camera controls"> |
+| <img src="docs/screens/picture.png" width="242" alt="Choose a shape, then a colour"> | <img src="docs/screens/gallery.png" width="242" alt="Gallery filters and an unsaved photo ready to review"> | <img src="docs/screens/settings.png" width="242" alt="Settings with glasses and camera controls"> |
 
 The first screen is a release test render. The others use a fictional Dot and simulated glasses. The demo disables video recording. [Verification and hardware checklist](docs/VERIFY.md) · [Sources and notices](THIRD_PARTY.md)
 
@@ -49,7 +51,8 @@ Only published stable releases trigger updates. See the [update guide](docs/INST
 
 ## What's included
 
-- The original animated avatar, five colour choices, a private photo picker with crop and zoom, light and dark layouts, six feedback sounds and an English, Spanish, Korean, Japanese and Simplified Chinese interface.
+- Keep Classic, customise one of 11 animated pets or bring your own photo or ChatGPT or Codex pet sheet. Choose a shape once, then change its colour, face, glasses, headwear and neckwear independently. [See the editor](docs/INSTALL.md#personalise-your-dot).
+- Light and dark layouts, six feedback sounds and an English, Spanish, Korean, Japanese and Simplified Chinese interface.
 - A standalone camera with [Meta’s Android toolkit](https://github.com/meta/meta-wearables-dat-android), portrait correction, adjustable photo size and local MP4 video with optional microphone sound. The Gallery shows photos and videos saved by Dotcha. You can browse, play or share them without signing in.
 - ChatGPT sign-in in a private Android WebView, Dot selection, session restoration, audio-only WebRTC calls, mute and hang-up, Bluetooth routing, background controls and call recovery.
 - Photo review, typed questions, one-shot voice requests and opt-in hands-free capture. The same chat receives a JPEG and the question. The camera preview stays local. Failed transfers are never automatically resent.
@@ -77,7 +80,7 @@ This is an independent Android Studio project. The iOS checkout is optional and 
 
 - Use a recent Android Studio with its bundled JDK, the Android 37 SDK and Android SDK Build Tools 36.0.0. This project was built with JBR 25, Gradle 9.8.2, Android Gradle Plugin 9.4.1 and Kotlin Compose compiler 2.4.20.
 - Set `ANDROID_HOME` and `JAVA_HOME` or open the project in Android Studio. The first build downloads Maven and Gradle dependencies. The project uses Google Maven and Maven Central.
-- Minimum Android 13 (API 33). Target API 36. Version 1.0.5, code 56. The release APK is ARM64. The debug app uses a separate package with the `.debug` suffix and cannot install release updates.
+- Minimum Android 13 (API 33). Target API 36. Version 1.0.6, code 57. The release APK is ARM64. The debug app uses a separate package with the `.debug` suffix and cannot install release updates.
 
 On Windows PowerShell, from this folder, run the following commands.
 

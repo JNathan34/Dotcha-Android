@@ -26,7 +26,10 @@ class Remote(private val model: Dotcha) {
     private var candidate: Binding? = null
     private var candidateSince = 0L
     private var lastAction = -10000L
-    private var settlingUntil = 0L
+    private var handoff: RemoteHandoff? = null
+    private var rearm: Job? = null
+    private var lastDown = Long.MIN_VALUE
+    internal val redialQueued get() = handoff?.queued == true
     private var session: MediaSession? = null
     var lastCommand by mutableStateOf("")
         private set
@@ -121,6 +124,7 @@ class Remote(private val model: Dotcha) {
     }
 
     fun deactivate(manual: Boolean) {
+        clearHandoff()
         approvalRevision++
         shortcutDue = null
         if (manual) {
@@ -143,6 +147,7 @@ class Remote(private val model: Dotcha) {
     }
 
     fun beginCall() {
+        clearHandoff()
         approvalRevision++
         shortcutDue = null
         transition(RemoteState.Calling)
@@ -150,18 +155,46 @@ class Remote(private val model: Dotcha) {
         publish()
     }
 
+    fun live() {
+        // Call audio can replace the active media target on a Bluetooth route switch.
+        if (state == RemoteState.Calling) publish()
+    }
+
+    private fun clearHandoff() {
+        handoff = null
+        rearm?.cancel()
+        rearm = null
+    }
+
     fun afterCall(trigger: Trigger) {
-        closeSession()
         if (!RemotePolicy.afterCall(trigger, options)) {
             if (options.remote) event("Remote", "One-call mode ended")
             deactivate(options.remote)
             return
         }
-        target = null
+        val pair = target
+        val dot = model.dot
         candidate = null
-        settlingUntil = nowMs() + 1500L
-        transition(RemoteState.Waiting)
+        if (!model.simulated && pair != null && dot != null && options.continuous && model.serviceActive) {
+            handoff = RemoteHandoff(dot, pair, nowMs())
+            transition(RemoteState.Returning)
+            publish()
+        } else {
+            target = null
+            transition(RemoteState.Waiting)
+        }
         reconcile()
+        // The normal background check can be seconds away. Poll only during
+        // the brief transfer from call audio to the glasses' media profile.
+        if (!model.simulated && !model.call.busy && !armed && options.remote) {
+            val start = nowMs()
+            rearm = model.scope.launch {
+                while (nowMs() - start < 4000L && !model.call.busy && !armed) {
+                    delay(80L)
+                    reconcile()
+                }
+            }
+        }
     }
 
     private fun transition(next: RemoteState) {
@@ -184,7 +217,7 @@ class Remote(private val model: Dotcha) {
                 }
             }
         }
-        if (next != RemoteState.Ready && next != RemoteState.Calling) {
+        if (next != RemoteState.Ready && next != RemoteState.Calling && next != RemoteState.Returning) {
             closeSession()
             if (!model.call.busy) model.metrics.mode(null)
         }
@@ -193,7 +226,7 @@ class Remote(private val model: Dotcha) {
             if (!model.simulated) {
                 startSession()
                 publish()
-                model.audio.cue(Cue.Remote, options)
+                if (!redialQueued) model.audio.cue(Cue.Remote, options)
             }
             event("Glasses status changed", "Glasses reconnected")
         } else if (was == RemoteState.Ready && next != RemoteState.Calling && next != RemoteState.Off) {
@@ -219,6 +252,7 @@ class Remote(private val model: Dotcha) {
         // A foreground camera visit should release media controls, not the already
         // running service. Android cannot start that service again from onStop.
         if (model.standalone || model.cameraPending || model.clips.busy) {
+            clearHandoff()
             candidate = null
             target = null
             if (model.serviceRequested && (!model.audio.permitted || !model.glasses.hasBluetooth ||
@@ -227,36 +261,47 @@ class Remote(private val model: Dotcha) {
             return
         }
         if (model.simulated) { transition(RemoteState.Ready); return }
-        val pair = currentPair()
+        val media = if (model.glasses.registered && model.glasses.hasBluetooth) model.audio.mediaRoute() else null
+        val pair = model.audio.binding(model.glasses.info, media, prefs.knownPair)
         val linked = model.glasses.registered && model.glasses.info.available
         val readyForBackground = model.audio.permitted && model.glasses.registered && model.glasses.hasBluetooth
         if (readyForBackground && model.visible && (linked || prefs.knownPair != null)) model.startService()
         if (!readyForBackground && !model.call.busy) model.stopService()
         val playback = model.audio.otherAudio
+        val returning = handoff?.takeIf {
+            readyForBackground && options.continuous && model.serviceActive && !playback &&
+                (options.autoConnect || model.visible) && (media == null || it.pair == pair) &&
+                it.valid(nowMs(), model.dot, model.glasses.info, prefs.knownPair)
+        }
+        if (returning == null) handoff = null
         val stateNow = when {
             !model.glasses.registered -> RemoteState.Waiting
             !model.audio.permitted -> RemoteState.Microphone
             !linked -> if (prefs.knownPair == null) RemoteState.Waiting else RemoteState.Paused
             playback -> RemoteState.Busy
             pair == null -> RemoteState.Audio
-            nowMs() < settlingUntil -> RemoteState.Waiting
             !model.serviceActive -> RemoteState.Waiting
             !options.autoConnect && !model.visible && !armed -> RemoteState.Waiting
             else -> RemoteState.Ready
         }
         if (stateNow != RemoteState.Ready || pair == null) {
             candidate = null
-            target = null
-            transition(stateNow)
+            target = returning?.pair
+            transition(if (returning != null) RemoteState.Returning else stateNow)
         } else {
             if (candidate != pair) {
                 candidate = pair
                 candidateSince = nowMs()
-                transition(RemoteState.Audio)
-            } else if (nowMs() - candidateSince >= 400L) {
+                transition(if (returning != null) RemoteState.Returning else RemoteState.Audio)
+            } else if (nowMs() - candidateSince >= (if (returning != null) 120L else 400L)) {
                 target = pair
                 if (prefs.knownPair == null) prefs.knownPair = pair.key
                 transition(RemoteState.Ready)
+                if (returning?.queued == true && handoff === returning) {
+                    handoff = null
+                    lastAction = nowMs()
+                    model.dial(Trigger.Remote, pair)
+                }
             }
         }
         shortcutDue?.let {
@@ -269,10 +314,32 @@ class Remote(private val model: Dotcha) {
 
     fun handle(key: RemoteKey) {
         val now = nowMs()
-        if (now - lastAction < 800L) return
-        val valid = target != null && target == currentPair() && model.audio.permitted &&
+        // A headset can report the same physical tap as a key and a
+        // transport callback. Keep the guard shorter than a second gesture.
+        if (now - lastAction < 350L) return
+        if (state == RemoteState.Returning || (state == RemoteState.Ready && handoff != null)) {
+            reconcile()
+            if (state == RemoteState.Returning) {
+                if (handoff?.request(key) == true) {
+                    lastAction = now
+                    lastCommand = "Next track"
+                    model.refreshNotification()
+                } else if (key == RemoteKey.Stop || key == RemoteKey.Pause) {
+                    clearHandoff()
+                    reconcile()
+                }
+                return
+            }
+            if (now - lastAction < 350L) return
+        }
+        // The live route is SCO, not the A2DP standby output. A call must
+        // always be possible to end, even when that output disappears.
+        val active = state == RemoteState.Calling
+        if (active && model.call.phase == CallPhase.Ending) return
+        val valid = !active && target != null && target == currentPair() && model.audio.permitted &&
             !RemotePolicy.expired(until, System.currentTimeMillis()) && !RemotePolicy.expired(elapsedDeadline, now)
-        val effect = RemotePolicy.effect(key, state, valid, model.audio.otherAudio)
+        val effect = RemotePolicy.effect(key, state, valid, !active && model.audio.otherAudio,
+            model.call.live || model.call.phase == CallPhase.Recovering)
         if (effect == RemoteEffect.Ignore) return
         lastAction = now
         lastCommand = when (key) {
@@ -297,9 +364,28 @@ class Remote(private val model: Dotcha) {
 
     fun setContinuous(value: Boolean) {
         if (!options.remote || model.call.busy || options.continuous == value) return
+        clearHandoff()
         model.edit(options.copy(continuous = value))
         publish()
         model.refreshNotification()
+    }
+
+    internal fun mediaButton(key: KeyEvent): Boolean {
+        if (key.action != KeyEvent.ACTION_DOWN || key.repeatCount != 0) return true
+        val event = when (key.keyCode) {
+            KeyEvent.KEYCODE_MEDIA_NEXT -> RemoteKey.Next
+            KeyEvent.KEYCODE_MEDIA_PREVIOUS -> RemoteKey.Previous
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK -> RemoteKey.Toggle
+            KeyEvent.KEYCODE_ENDCALL -> if (state == RemoteState.Calling) RemoteKey.Stop else return true
+            KeyEvent.KEYCODE_MEDIA_STOP -> RemoteKey.Stop
+            KeyEvent.KEYCODE_MEDIA_PAUSE -> RemoteKey.Pause
+            KeyEvent.KEYCODE_MEDIA_PLAY -> RemoteKey.Play
+            else -> return false
+        }
+        if (key.downTime > 0 && key.downTime == lastDown) return true
+        lastDown = key.downTime
+        handle(event)
+        return true
     }
 
     private fun startSession() {
@@ -317,18 +403,7 @@ class Remote(private val model: Dotcha) {
             override fun onMediaButtonEvent(mediaButtonIntent: Intent): Boolean {
                 val key = mediaButtonIntent.getParcelableExtra(Intent.EXTRA_KEY_EVENT, KeyEvent::class.java)
                     ?: return super.onMediaButtonEvent(mediaButtonIntent)
-                if (key.action != KeyEvent.ACTION_DOWN || key.repeatCount != 0) return true
-                val event = when (key.keyCode) {
-                    KeyEvent.KEYCODE_MEDIA_NEXT -> RemoteKey.Next
-                    KeyEvent.KEYCODE_MEDIA_PREVIOUS -> RemoteKey.Previous
-                    KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK -> RemoteKey.Toggle
-                    KeyEvent.KEYCODE_MEDIA_STOP -> RemoteKey.Stop
-                    KeyEvent.KEYCODE_MEDIA_PAUSE -> RemoteKey.Pause
-                    KeyEvent.KEYCODE_MEDIA_PLAY -> RemoteKey.Play
-                    else -> return super.onMediaButtonEvent(mediaButtonIntent)
-                }
-                dispatch(event)
-                return true
+                return session !== active || mediaButton(key) || super.onMediaButtonEvent(mediaButtonIntent)
             }
         })
         active.isActive = true
@@ -341,7 +416,8 @@ class Remote(private val model: Dotcha) {
         session?.setMetadata(MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, title).build())
         session?.setPlaybackState(PlaybackState.Builder()
             .setActions(PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or
-                PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_STOP)
+                PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_STOP or
+                (if (state == RemoteState.Calling) PlaybackState.ACTION_PLAY else 0L))
             .setState(PlaybackState.STATE_PLAYING, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f).build())
     }
 

@@ -36,6 +36,9 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlin.math.sin
 
@@ -112,14 +115,18 @@ fun OptionsScreen(m: Dotcha) {
 private fun Portrait(m: Dotcha, compact: Boolean) {
     val c = m.call
     val size = if (compact || largeText) 62.dp else 106.dp
-    val motion = m.visible && m.sheet == null && c.live && !c.muted && ValueAnimator.areAnimatorsEnabled()
+    val picture = LocalPicture.current
+    val motion = m.visible && m.sheet == null && c.live && !c.muted && picture.animate && ValueAnimator.areAnimatorsEnabled()
     var time by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(motion) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, motion) {
         if (!motion) { time = 0f; return@LaunchedEffect }
-        val start = nowMs()
-        while (true) {
-            time = (nowMs() - start) / 1000f
-            delay(42)
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            val start = nowMs()
+            while (true) {
+                time = (nowMs() - start) / 1000f
+                delay(42)
+            }
         }
     }
     val voice by animateFloatAsState(if (c.sendingAudio) c.voice else 0f, tween(290))
@@ -139,9 +146,9 @@ private fun Portrait(m: Dotcha, compact: Boolean) {
                 val breath = sin(time * 1.85f)
                 val beat = sin(time * 8f) * .65f + sin(time * 12.5f) * .35f
                 transformOrigin = TransformOrigin(.5f, 1f)
-                rotationZ = if (motion) (1 - speaking) * (breath * 2 - attention * 6) + voice * beat * 2.5f else 0f
-                translationY = if (motion) -size.toPx() * (.018f * breath + voice * (.025f + beat * .037f) - attention * .018f) else 0f
-            })
+                rotationZ = if (motion && !picture.canMove) (1 - speaking) * (breath * 2 - attention * 6) + voice * beat * 2.5f else 0f
+                translationY = if (motion && !picture.canMove) -size.toPx() * (.018f * breath + voice * (.025f + beat * .037f) - attention * .018f) else 0f
+            }, motion = motion, voice = voice)
             if (speaking > 0f) {
                 Row(Modifier.fillMaxWidth().alpha(speaking), horizontalArrangement = Arrangement.SpaceBetween) {
                     for (side in listOf(-1, 1)) {

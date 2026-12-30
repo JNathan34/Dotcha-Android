@@ -1,5 +1,6 @@
 <resources>
     <string name="call_shortcut">Dot에 전화</string>
     <string name="remote_shortcut">안경 자동 연결</string>
-    <string name="channel">Dot 통화 및 안경 리모컨</string>
+    <string name="channel">Dot 통화</string>
+    <string name="standby_channel">안경 대기</string>
 </resources>

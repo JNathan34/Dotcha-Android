@@ -41,6 +41,41 @@ def verify_library(raw):
             segments += 1
     require(segments > 0, "No executable LOAD segments")
 
+def verify_launchers(manifest):
+    """aapt2 badging omits aliases. Verify the actual compiled launcher filters."""
+    base = 'uk.plexpoint.dotcha.'
+    available = {base + 'icons.' + p.stem.removesuffix('_art') for p in
+                 (project / 'app/src/main/res/drawable-nodpi').glob('pet_*_art.png')}
+    available.add(base + 'MainActivity')
+    require(len(available) == 120, 'Unexpected pet icon set')
+    icons, names, enabled = set(), set(), set()
+    entries = re.split(r'\n(?= {10}E: )', manifest)
+    concrete = False
+    for entry in entries:
+        kind = entry.strip().split(' ', 2)[:2]
+        if kind not in (['E:', 'activity-alias'], ['E:', 'activity']):
+            continue
+        name = re.search(r'android:name\([^)]+\)="([^"]+)"', entry)
+        require(name, 'Activity with no name')
+        component = name[1]
+        if component == base + 'DotchaActivity':
+            concrete = '"dotglasses"' in entry and 'android.intent.action.VIEW' in entry
+        if 'android.intent.category.LAUNCHER' not in entry:
+            continue
+        require(component in available and component not in names, 'Unexpected launcher ' + component)
+        require(kind[-1] == 'activity-alias' and 'android.intent.action.MAIN' in entry and
+                re.search(r'android:targetActivity\([^)]+\)="uk\.plexpoint\.dotcha\.DotchaActivity"', entry) and
+                re.search(r'android:exported\([^)]+\)=true', entry), 'Invalid launcher ' + component)
+        icon = re.search(r'android:icon\([^)]+\)=@(0x[\da-f]+)', entry)
+        require(icon and icon[1] not in icons, 'Repeated or absent launcher icon')
+        names.add(component)
+        icons.add(icon[1])
+        if not re.search(r'android:enabled\([^)]+\)=false', entry):
+            enabled.add(component)
+    require(concrete and names == available and enabled == {base + 'MainActivity'},
+            'Launcher aliases or Meta callback missing')
+    print('PASS  120 launcher icons, 1 enabled default, always-on activity and Meta callback')
+
 def verify():
     signature = run("apksigner", "verify", "--verbose", "--print-certs")
     require("v3 scheme (APK Signature Scheme v3): true" in signature and "Number of signers: 1" in signature,
@@ -49,7 +84,6 @@ def verify():
     info = run("aapt2", "dump", "badging")
     for expected in ("package: name='uk.plexpoint.dotcha'", "application-label:'Dotcha'",
                      f"versionCode='{version_code}' versionName='{version}'",
-                     "launchable-activity: name='uk.plexpoint.dotcha.MainActivity'",
                      "native-code: 'arm64-v8a'", "minSdkVersion:'33'"):
         require(expected in info, "Missing manifest value " + expected)
     require("application-debuggable" not in info, "Release is debuggable")
@@ -60,6 +94,7 @@ def verify():
                  "RECEIVE_BOOT_COMPLETED", "REQUEST_INSTALL_PACKAGES", "UPDATE_PACKAGES_WITHOUT_USER_ACTION"}
     require(permissions == permitted, "Unexpected Android permission list " + repr(permissions ^ permitted))
     manifest = run("aapt2", "dump", "xmltree", "--file", "AndroidManifest.xml")
+    verify_launchers(manifest)
     service = next((s.split("E: ", 1)[0] for s in manifest.split("E: service")[1:]
                     if '"uk.plexpoint.dotcha.CallService"' in s.split("E: ", 1)[0]), "")
     require(re.search(r"android:stopWithTask\([^)]*\)=false", service),

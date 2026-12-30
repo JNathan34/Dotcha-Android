@@ -275,6 +275,13 @@ class DotBrowser(private val app: Context, private val lost: () -> Unit) : Signa
         canLoad
     } == true
 
+    /** The signed-in document can outlive the last Activity. Use the main looper,
+     * never View.post (which waits for a window when the view is detached). */
+    suspend fun checkChannel() {
+        web?.onResume()
+        if (!perform("ready").optBoolean("ok")) throw webFailure("network", 0)
+    }
+
     private suspend fun perform(
         action: String, dot: Dot? = null, callId: String = "", offer: String = "",
         operation: String? = null, payload: JSONObject = JSONObject()
@@ -283,7 +290,12 @@ class DotBrowser(private val app: Context, private val lost: () -> Unit) : Signa
         if (channel == null || !canLoad || LoginPolicy.stage(web?.url) != LoginPolicy.Stage.Chat ||
             (action != "list" && !locked)) throw webFailure("login", 0)
         val id = UUID.randomUUID().toString()
-        val data = JSONObject().put("id", id).put("type", if (operation == null) "signal" else "visual")
+        val type = when {
+            action == "ready" -> "probe"
+            operation == null -> "signal"
+            else -> "visual"
+        }
+        val data = JSONObject().put("id", id).put("type", type)
             .put("action", action).put("target", dot?.target() ?: JSONObject())
             .put("callID", callId).put("offer", offer).put("operation", operation).put("payload", payload)
         val encoded = if (action == "upload") withContext(Dispatchers.Default) { data.toString() } else data.toString()
@@ -346,6 +358,7 @@ class DotBrowser(private val app: Context, private val lost: () -> Unit) : Signa
     }
 
     override suspend fun stop(dot: Dot, id: String) {
+        web?.onResume()
         if (!perform("stop", dot, id).optBoolean("ok")) throw webFailure("format", 0)
     }
 

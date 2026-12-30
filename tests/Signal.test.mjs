@@ -1,4 +1,4 @@
-// Offline contract tests for the script passed to WKWebView. All HTTP responses are fixtures.
+// Offline contract tests for WebView signaling. All HTTP responses are fixtures.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -39,7 +39,7 @@ test("does not act outside ChatGPT or when signed out", async () => {
     assert.equal((await fixture({ auth: {} }).send("list")).error, "login");
 });
 
-test("only passes selected metadata to Swift", async () => {
+test("only passes selected metadata to Android", async () => {
     const item = { id: "dot", display_name: "Test", active_root_thread_id: "thread", secret: "hidden" };
     const { send } = fixture({ response: Response.json({ items: [item, { ...item, id: ".." }] }) });
     assert.deepEqual(await send("list"), { dots: [{ ...target, thread: "thread", name: "Test" }] });
@@ -74,6 +74,21 @@ test("reports missing call id, preserves usable id, omits error body", async () 
     assert.deepEqual(await partial.send("create"), { id: "rtc_test", answer: "" });
     const denied = fixture({ response: new Response("private", { status: 403 }) });
     assert.deepEqual(await denied.send("create"), { error: "http", status: 403 });
+});
+
+test("a suspended session check cannot post a late hangup after its deadline", async () => {
+    const clock = { now: () => 100 };
+    const invoke = new (async () => {}).constructor(
+        "action", "target", "callID", "location", "window", "fetch", "Date", body
+    );
+    const paths = [];
+    const answer = await invoke("stop", target, "rtc_old", { origin: "https://chatgpt.com" }, window, async path => {
+        paths.push(path);
+        clock.now = () => 8100;
+        return Response.json({ account: { id: "workspace" }, accessToken: "fixture" });
+    }, clock);
+    assert.deepEqual(paths, ["/api/auth/session"]);
+    assert.deepEqual(answer, { error: "network" });
 });
 
 test("only 409 from the specific stop request is a stop conflict", async () => {

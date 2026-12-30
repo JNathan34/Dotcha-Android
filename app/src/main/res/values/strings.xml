@@ -2,7 +2,8 @@
     <string name="app_name" translatable="false">Dotcha</string>
     <string name="call_shortcut">Call Dot</string>
     <string name="remote_shortcut">Auto-connect glasses</string>
-    <string name="channel">Dot calls and glasses remote</string>
+    <string name="channel">Dot calls</string>
+    <string name="standby_channel">Glasses standby</string>
     <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:windowLightStatusBar">@bool/light_system</item>

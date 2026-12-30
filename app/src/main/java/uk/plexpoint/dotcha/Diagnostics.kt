@@ -101,13 +101,26 @@ fun StatsPanel(m: Dotcha) {
 @Composable
 private fun CallData(row: CallMetric) {
     ValueRow(tr("Voice call"), tr(row.source.title) + if (row.background) tr(" · Background") else "")
+    row.sessionReady?.let { Stat("ChatGPT ready", it) }
+    row.cleanupTime?.let { Stat("Closing previous call", it) }
+    if (row.stalled) Note(tr("ChatGPT was slow to respond in the background."))
+    row.failedAt?.let { ValueRow(tr("Stopped at"), tr(it.title)) }
     Stat("Audio ready", row.audioReady)
+    row.createTime?.let { Stat("Connecting to Dot", it) }
+    row.attachTime?.let { Stat("Waiting for Dot", it) }
+    row.routeTime?.let { Stat("Connecting audio", it) }
+    row.hangupTime?.let { Stat("Server hangup", it) }
     Stat("Call connection", row.connected)
     Stat("First audio signal", row.first)
     if (row.first == null) Stat("Estimated from volume", row.estimated)
     ValueRow(tr("Connection recoveries"), row.recoveries.toString())
     if (row.end != null) {
-        ValueRow(tr("Status"), tr(if (row.clean) "Ended" else "Check required"))
+        ValueRow(tr("Status"), tr(when {
+            row.finishing -> "Waiting for server"
+            !row.clean -> "Check required"
+            row.connected == null -> "Didn’t connect"
+            else -> "Ended"
+        }))
         ValueRow(tr("Time since dialing"), durationText(row.end - row.started))
     }
     if (row.automatic) Note(tr("Auto-start hands-free"))

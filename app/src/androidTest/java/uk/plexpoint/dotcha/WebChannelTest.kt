@@ -38,6 +38,12 @@ class WebChannelTest {
                     visit("https://chatgpt.com/api/auth/callback/openai", "Return", LoginPolicy.Stage.Handoff)
                     visit(LoginPolicy.Entry.Home.url, "Workspace", LoginPolicy.Stage.Chat)
                     while (!browser.canLoad) delay(40)
+                    // The WebView has no parent Activity and networking is off.
+                    // A call should check the isolated channel without loading a URL.
+                    assertNull(view.parent)
+                    browser.locked = true
+                    checkCallChannel(browser::checkChannel) { fail("Detached document stalled") }
+                    browser.locked = false
                     visit("https://chatgpt.com/auth/login", "Old dialog", LoginPolicy.Stage.Handoff)
                 } finally { browser.close() }
             }

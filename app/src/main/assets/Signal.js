@@ -1,5 +1,5 @@
 // Same-origin signaling adapted from Dot Watch (see DotWatch-LICENSE.txt).
-// Executed by WKWebView.callAsyncJavaScript in a private content world.
+// Executed in the Android WebView's isolated content world.
 // Credentials are used only by this web origin. Never return HTTP bodies on error.
 if (location.origin !== "https://chatgpt.com" || window !== window.top)
     return { error: "login" };
@@ -9,11 +9,19 @@ if (!["list", "create", "attach", "stop"].includes(action))
 const validID = value => typeof value === "string" &&
     /^[a-zA-Z0-9_~-][a-zA-Z0-9_~.-]{0,199}$/.test(value);
 const validCall = value => typeof value === "string" && /^rtc_[a-zA-Z0-9_-]{1,150}$/.test(value);
-const request = (path, options = {}) => fetch(path, {
-    mode: "same-origin", redirect: "error", credentials: "same-origin", cache: "no-store",
-    signal: AbortSignal.timeout(options.method === "POST" && action !== "stop" ? 60000 : 15000),
-    ...options
-});
+// Keep both requests for a hangup within the native eight-second check.
+// A suspended task that comes back late must not start another stop POST.
+const stopUntil = action === "stop" ? Date.now() + 7800 : 0;
+const request = (path, options = {}) => {
+    const budget = action === "stop" ? Math.min(7800, stopUntil - Date.now())
+        : options.method === "POST" ? 60000 : 15000;
+    if (budget <= 0) throw new Error("timeout");
+    return fetch(path, {
+        mode: "same-origin", redirect: "error", credentials: "same-origin", cache: "no-store",
+        signal: AbortSignal.timeout(budget),
+        ...options
+    });
+};
 const rejected = status => ({ error: "http", status });
 
 // An attached call may supply one read of its own profile, never a write or

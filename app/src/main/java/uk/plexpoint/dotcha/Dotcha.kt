@@ -256,6 +256,7 @@ class Dotcha(val app: DotchaApp) {
         if (!BuildConfig.DEBUG || call.busy || standalone || dot != null || loading || restoring) return
         remote.deactivate(false)
         camera.releaseAll()
+        call.forgetChecks()
         latest = null
         browser.close()
         simulation = value
@@ -288,6 +289,7 @@ class Dotcha(val app: DotchaApp) {
 
     fun openLogin() {
         if (call.busy || loading || standalone || restoring) return
+        call.forgetChecks()
         notice = null
         sheet = null
         dialog = null
@@ -331,6 +333,7 @@ class Dotcha(val app: DotchaApp) {
         browser.issue = null
         dot = selected
         if (!simulated) storage.selection = selected
+        call.checkPrevious()
         notice = null
         page = Page.Home
         if (!restoringSaved && options.remote) {
@@ -389,6 +392,7 @@ class Dotcha(val app: DotchaApp) {
 
     fun disconnect() {
         if (call.busy) return
+        call.forgetChecks()
         dialog = null
         sheet = null
         accountEpoch++
@@ -420,6 +424,7 @@ class Dotcha(val app: DotchaApp) {
     }
 
     private fun pageLost() {
+        call.forgetChecks()
         if (!visible && options.remote && storage.knownPair != null && !simulated) reminders.show()
         if (call.busy) call.end("Reopen ChatGPT.")
         remote.deactivate(false)
@@ -736,6 +741,24 @@ class Dotcha(val app: DotchaApp) {
         sheet = Sheet.Picture
     }
 
+    internal fun savePicture(value: DotPicture, pin: Boolean) {
+        if (sheet != Sheet.Picture || call.busy) return
+        pictures.save(value) {
+            if (sheet == Sheet.Picture) back()
+            if (!simulated) {
+                val launcher = PetLauncher(app)
+                val changed = launcher.apply(value)
+                val shortcut = if (pin || launcher.pinned()) {
+                    val image = PetIcon.bitmap(app, value, pictures.sheet, 288, adaptive = true)
+                    launcher.syncShortcut(image, pin && visible)
+                } else true
+                if (!changed) report(tr("Picture saved. Android couldn’t change the app icon."))
+                else if (!shortcut) report(tr("Picture saved. Android couldn’t update the shortcut."))
+                refreshNotification()
+            }
+        }
+    }
+
     fun back() {
         when {
             problem != null -> problem = null
@@ -768,6 +791,13 @@ class Dotcha(val app: DotchaApp) {
 
     fun openSettings() {
         activity?.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, ("package:" + app.packageName).toUri()))
+    }
+
+    fun openStandbyNotification() {
+        val view = activity ?: return
+        runCatching { view.startActivity(CallChannels.settings(app)) }
+            .recoverCatching { view.startActivity(CallChannels.settings(app, appOnly = true)) }
+            .onFailure { openSettings() }
     }
 
     fun openAppLanguage() {
