@@ -23,7 +23,6 @@ import org.webrtc.SdpObserver
 import org.webrtc.SessionDescription
 import org.webrtc.audio.JavaAudioDeviceModule
 import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -253,16 +252,29 @@ class VoicePeer(
 fun to16k(data: ByteArray, rate: Int): ByteArray {
     if (rate == 16000) return data.copyOf()
     if (rate !in 8000..96000 || data.size < 2) return byteArrayOf()
-    val source = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
-    val frames = source.remaining()
-    val count = frames * 16000 / rate
-    val out = ByteBuffer.allocate(count * 2).order(ByteOrder.LITTLE_ENDIAN)
+    val frames = data.size / 2
+    val count = (frames * 16000L / rate).toInt()
+    if (count > Int.MAX_VALUE / 2) return byteArrayOf()
+    val out = ByteArray(count * 2)
+    // Carry the fractional frame so the source index stays floor(i * rate / 16000)
+    // without multiplying a growing index or wrapping the PCM buffers.
+    var start = 0
+    var remainder = 0
     for (i in 0 until count) {
-        val start = i * rate / 16000
-        val end = maxOf(start + 1, (i + 1) * rate / 16000).coerceAtMost(frames)
+        remainder += rate
+        val next = start + remainder / 16000
+        remainder %= 16000
+        val end = maxOf(start + 1, next)
         var sum = 0
-        for (j in start until end) sum += source.get(j)
-        out.putShort((sum / (end - start)).toShort())
+        for (j in start until end) {
+            val low = data[j * 2].toInt() and 0xff
+            val high = data[j * 2 + 1].toInt()
+            sum += low or (high shl 8)
+        }
+        val sample = sum / (end - start)
+        out[i * 2] = sample.toByte()
+        out[i * 2 + 1] = (sample shr 8).toByte()
+        start = next
     }
-    return out.array()
+    return out
 }
