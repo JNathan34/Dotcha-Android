@@ -158,7 +158,7 @@ class CallService : Service() {
             if (!pending) releasePower()
             else if (!finishing && wake?.isHeld == true) {
                 finishing = true
-                wake?.acquire(8500L)
+                wake?.acquire(HANGUP_TIMEOUT_MS + 500L)
             }
         }
         val hands = model.vision.handsFree
