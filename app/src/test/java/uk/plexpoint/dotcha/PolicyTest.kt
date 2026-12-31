@@ -257,6 +257,30 @@ class PolicyTest {
         assertNotEquals(samples[0], immutableCopy[0])
     }
 
+    @Test fun pcmConversionHandlesFractionalRatesAndIncompleteTrailingSamples() {
+        val samples = shortArrayOf(-32768, 32767, -257, -1, 0, 256, 32767, 32767, -32768, -32768, 5, 6)
+        val input = ByteBuffer.allocate(samples.size * 2 + 1).order(ByteOrder.LITTLE_ENDIAN)
+        samples.forEach { input.putShort(it) }
+        input.put(42)
+        val original = input.array().copyOf()
+        for (rate in listOf(11025, 22050, 44100, 48000, 96000)) {
+            val count = samples.size * 16000 / rate
+            val expected = ByteBuffer.allocate(count * 2).order(ByteOrder.LITTLE_ENDIAN)
+            for (i in 0 until count) {
+                val start = i * rate / 16000
+                val end = maxOf(start + 1, (i + 1) * rate / 16000)
+                expected.putShort(samples.slice(start until end).average().toInt().toShort())
+            }
+            assertArrayEquals("rate $rate", expected.array(), to16k(input.array(), rate))
+            assertArrayEquals(original, input.array())
+        }
+    }
+
+    @Test fun pcmConversionKeepsFrameIndicesInRangeForLongBuffers() {
+        val input = ByteArray(3 * 48000 * 2) { if (it % 2 == 0) 0 else -128 }
+        assertArrayEquals(input.copyOf(3 * 16000 * 2), to16k(input, 48000))
+    }
+
     @Test fun imageSizingAndElapsedTimeBoundaries() {
         assertEquals(1600 to 1200, Imaging.targetSize(4000, 3000, UploadSize.Standard.edge))
         assertEquals(960 to 1280, Imaging.targetSize(3000, 4000, UploadSize.Economy.edge))
