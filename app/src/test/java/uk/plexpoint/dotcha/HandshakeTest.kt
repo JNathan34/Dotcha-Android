@@ -167,6 +167,26 @@ class HandshakeTest {
         assertEquals(listOf("create"), api.events)
     }
 
+    @Test fun lateHangupReplyClearsOnlyItsOwnRowAfterRedialTimesOut() = runTest {
+        val previous = PreviousCalls(api, journal)
+        journal.rows = listOf(otherAccount, otherDot)
+        call.connect(peer, this)
+        api.stop = { delay(8700L) }
+        val cleanup = call.finishLater(this, previous)!!
+        val next = Handshake(dot, api, journal, {}, {})
+        val attempt = runCatching { next.cleanup(previous); next.connect(Peer(), this) }
+        assertEquals("cleanup", (attempt.exceptionOrNull() as Failure).kind)
+        assertEquals(8000L, testScheduler.currentTime)
+        assertTrue(previous.active)
+        assertTrue(current in journal.rows)
+        previous.foreground(this, dot)
+        assertTrue(cleanup.await().getOrThrow().isEmpty())
+        assertEquals(8700L, testScheduler.currentTime)
+        assertEquals(listOf(otherAccount, otherDot), journal.rows)
+        next.cleanup(previous)
+        assertEquals(listOf("create", "attach rtc_new", "stop rtc_new"), api.events)
+    }
+
     @Test fun stalledStopCannotStartDelayedRedial() = runTest {
         val previous = PreviousCalls(api, journal)
         journal.rows = emptyList()
@@ -177,10 +197,23 @@ class HandshakeTest {
         val next = Handshake(dot, api, journal, {}, {})
         val failure = runCatching { next.cleanup(previous); next.connect(Peer(), this) }
         assertTrue(failure.exceptionOrNull() is Failure)
+        assertEquals(8500L, testScheduler.currentTime)
+        assertTrue(cleanup.isActive)
         assertTrue(cleanup.await().isFailure)
-        assertEquals(8000L, testScheduler.currentTime)
+        assertEquals(10000L, testScheduler.currentTime)
         assertEquals(current, journal.rows.single())
         assertEquals(listOf("create", "attach rtc_new", "stop rtc_new"), api.events)
+    }
+
+    @Test fun foregroundRestoreKeepsTheShorterSharedDeadline() = runTest {
+        val previous = PreviousCalls(api, journal)
+        api.stop = { delay(8700L) }
+        previous.foreground(this, dot)
+        advanceUntilIdle()
+        assertEquals(8000L, testScheduler.currentTime)
+        assertFalse(previous.active)
+        assertTrue(old in journal.rows)
+        assertEquals(listOf("stop rtc_old"), api.events)
     }
 
     @Test fun restoreClosesOnlyPendingCallBeforeRemoteDialWithoutStartingAudio() = runTest {

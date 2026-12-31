@@ -13,6 +13,11 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
+private const val CLEANUP_TIMEOUT_MS = 8000L
+// Signal.js allows 7.8 s once the page handles a stop. Leave room for WebView
+// dispatch and delivery of the reply without extending the wait on a new dial.
+internal const val HANGUP_TIMEOUT_MS = CLEANUP_TIMEOUT_MS + 2000L
+
 /** Retry only the local, side-effect-free round trip. A reply to a cancelled
  * probe has no path that can allocate, attach or resume a voice call. */
 internal suspend fun checkCallChannel(probe: suspend () -> Unit, onSlow: () -> Unit) {
@@ -36,15 +41,17 @@ internal class PreviousCalls(private val signal: Signaling, private val journal:
         cancel()
         val rows = try { matching(dot) } catch (_: Exception) { return }
         if (rows.isEmpty()) return
-        launch(scope, dot) { rows }
+        launch(scope, dot, CLEANUP_TIMEOUT_MS) { rows }
     }
 
     /** Own a hangup independently of the screen or the next call. Only the
      * exact IDs supplied here are stopped. A later dial may join, never cancel,
      * this operation. Disconnect explicitly cancels it before clearing storage. */
-    fun launch(scope: CoroutineScope, dot: Dot, rows: suspend () -> List<PendingCall>): Deferred<Result<Set<PendingCall>>> {
+    fun launch(
+        scope: CoroutineScope, dot: Dot, timeoutMs: Long, rows: suspend () -> List<PendingCall>
+    ): Deferred<Result<Set<PendingCall>>> {
         val job = scope.async(start = CoroutineStart.LAZY) {
-            try { Result.success(stop(dot, rows()) {}) }
+            try { Result.success(stop(dot, rows(), timeoutMs) {}) }
             catch (c: CancellationException) { throw c }
             catch (e: Exception) { Result.failure(e) }
         }
@@ -61,7 +68,7 @@ internal class PreviousCalls(private val signal: Signaling, private val journal:
     private fun matching(dot: Dot) = journal.read().filter { it.matches(dot) }.distinct()
 
     suspend fun beforeDial(dot: Dot, step: (CallPhase) -> Unit, report: (String) -> Unit): Set<PendingCall> {
-        return withTimeoutOrNull(8000L) { check(dot, step, report) }
+        return withTimeoutOrNull(CLEANUP_TIMEOUT_MS) { check(dot, step, report) }
             ?: throw Failure("Couldn’t confirm the previous call ended. Check ChatGPT and try again.", "cleanup")
     }
 
@@ -80,14 +87,16 @@ internal class PreviousCalls(private val signal: Signaling, private val journal:
         val remaining = rows - conflicts
         if (remaining.isEmpty()) return conflicts
         step(CallPhase.Cleanup)
-        return conflicts + stop(dot, remaining, report)
+        return conflicts + stop(dot, remaining, CLEANUP_TIMEOUT_MS, report)
     }
 
-    private suspend fun stop(dot: Dot, rows: List<PendingCall>, report: (String) -> Unit): Set<PendingCall> {
+    private suspend fun stop(
+        dot: Dot, rows: List<PendingCall>, timeoutMs: Long, report: (String) -> Unit
+    ): Set<PendingCall> {
         val conflicts = mutableSetOf<PendingCall>()
         // One deadline, independent of the number of stale IDs. Retain each
         // unsuccessful reference. Never redial because a request timed out.
-        withTimeoutOrNull(8000L) {
+        withTimeoutOrNull(timeoutMs) {
             for (row in rows) {
                 try {
                     signal.stop(dot, row.id)
@@ -159,7 +168,7 @@ class Handshake(
     internal fun finishLater(scope: CoroutineScope, previous: PreviousCalls): Deferred<Result<Set<PendingCall>>>? {
         val late = creating
         if (pending == null && late == null) return null
-        return previous.launch(scope, dot) {
+        return previous.launch(scope, dot, HANGUP_TIMEOUT_MS) {
             if (pending == null && late != null) {
                 val response = late.await()
                 currentCoroutineContext().ensureActive()
